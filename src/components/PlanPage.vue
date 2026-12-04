@@ -16,8 +16,8 @@
 
         <div class="question-content">
           <template v-if="currentStep === 1">
-            <h2>你目前想學習什麼技術或領域？</h2>
-            <p class="question-hint">選一個方向，或輸入你自己的答案。</p>
+            <h2>{{ currentQuestion.title }}</h2>
+            <p class="question-hint">{{ currentQuestion.hint }}</p>
             <div
               class="topic-input-wrap"
               :class="{ selected: answers.topicType === 'custom' }"
@@ -25,8 +25,8 @@
               <input
                 v-model.trim="answers.customTopic"
                 type="text"
-                placeholder="輸入想學習的技術或領域…"
-                aria-label="輸入想學習的技術或領域"
+                :placeholder="currentQuestion.inputPlaceholder"
+                :aria-label="currentQuestion.inputLabel"
                 @focus="answers.topicType = 'custom'"
               />
             </div>
@@ -50,8 +50,8 @@
           </template>
 
           <template v-else-if="currentStep === 2">
-            <h2>你對這項技術或領域的熟悉程度如何？</h2>
-            <p class="question-hint">選擇最符合目前經驗的程度。</p>
+            <h2>{{ currentQuestion.title }}</h2>
+            <p class="question-hint">{{ currentQuestion.hint }}</p>
             <div class="options-list">
               <button
                 v-for="level in experienceLevels"
@@ -72,8 +72,8 @@
           </template>
 
           <template v-else-if="currentStep === 3">
-            <h2>學會之後，你希望完成什麼？</h2>
-            <p class="question-hint">可以複選，也可以補充自己的目標。</p>
+            <h2>{{ currentQuestion.title }}</h2>
+            <p class="question-hint">{{ currentQuestion.hint }}</p>
             <div class="options-grid goal-options">
               <button
                 v-for="goal in goals"
@@ -99,15 +99,15 @@
                 <input
                   v-model.trim="answers.customGoal"
                   type="text"
-                  placeholder="寫下其他想完成的事…"
+                  :placeholder="currentQuestion.customPlaceholder"
                 />
               </div>
             </label>
           </template>
 
           <template v-else-if="currentStep === 4">
-            <h2>你喜歡透過什麼方式學習？</h2>
-            <p class="question-hint">挑選所有你感興趣的方式。</p>
+            <h2>{{ currentQuestion.title }}</h2>
+            <p class="question-hint">{{ currentQuestion.hint }}</p>
             <div class="options-grid method-options">
               <button
                 v-for="method in methods"
@@ -128,8 +128,8 @@
           </template>
 
           <template v-else>
-            <h2>你預計每週花多少時間學習？</h2>
-            <p class="question-hint">選擇最接近目前生活安排的時數即可。</p>
+            <h2>{{ currentQuestion.title }}</h2>
+            <p class="question-hint">{{ currentQuestion.hint }}</p>
             <div class="options-list hours-options">
               <button
                 v-for="time in weeklyHours"
@@ -188,7 +188,7 @@
         </div>
 
         <div v-if="isSubmitting" class="response-empty">
-          <span class="empty-symbol" aria-hidden="true">◌</span>
+          <span class="empty-symbol loading-spinner" aria-hidden="true"></span>
           <h3>正在整理你的學習規劃</h3>
           <p>AI 正依照回答分析學習方向與合適教材。</p>
         </div>
@@ -217,6 +217,8 @@
 <script>
 import { computed, reactive, ref } from "vue";
 
+import questionsData from "@/assets/questionsData.json";
+
 export default {
   name: "PlanPage",
   setup() {
@@ -224,6 +226,7 @@ export default {
     const isSubmitting = ref(false);
     const submitError = ref("");
     const agentResult = ref("");
+    const questions = questionsData;
 
     const answers = reactive({
       topicType: "",
@@ -235,112 +238,14 @@ export default {
       hours: "",
     });
 
-    const topics = [
-      { value: "web", label: "網頁開發", description: "打造網站與網頁應用" },
-      { value: "app", label: "APP 設計", description: "設計自己的應用程式" },
-      {
-        value: "agent",
-        label: "AI Agent 架設",
-        description: "設計能自主執行任務的 AI",
-      },
-      {
-        value: "scraping",
-        label: "網路爬蟲",
-        description: "從網頁擷取與整理資料",
-      },
-    ];
-
-    const experienceLevels = [
-      {
-        value: "new",
-        label: "完全沒接觸過",
-        description: "我還不了解基本概念，想從零開始。",
-      },
-      {
-        value: "beginner",
-        label: "初學者",
-        description: "我了解一些基本概念，但還不太能獨立使用。",
-      },
-      {
-        value: "basic",
-        label: "具備基礎",
-        description: "我可以完成基本操作，希望進一步學習。",
-      },
-      {
-        value: "experienced",
-        label: "已有實作經驗",
-        description: "我已經使用過，希望深入學習或改善實作能力。",
-      },
-    ];
-
-    const goals = [
-      {
-        value: "foundation",
-        label: "建立基礎知識",
-        description: "理解基本概念與語法。",
-      },
-      {
-        value: "project",
-        label: "實際開發專案",
-        description: "透過實作建立應用程式。",
-      },
-      {
-        value: "study",
-        label: "準備課程或考試",
-        description: "為學校課程或測驗做準備。",
-      },
-      {
-        value: "career",
-        label: "提升工作能力",
-        description: "應用於工作或職涯需求。",
-      },
-    ];
-
-    const methods = [
-      {
-        value: "video",
-        label: "影片教學",
-        description: "透過影片示範與講解。",
-      },
-      {
-        value: "reading",
-        label: "文章與文件",
-        description: "透過閱讀理解技術內容。",
-      },
-      {
-        value: "practice",
-        label: "實作與練習",
-        description: "透過寫程式、練習題與操作學習。",
-      },
-      {
-        value: "examples",
-        label: "專案範例",
-        description: "透過完整專案與實際案例學習。",
-      },
-    ];
-
-    const weeklyHours = [
-      {
-        value: "2-3",
-        label: "每週 2～3 小時",
-        description: "以零碎時間為主。",
-      },
-      {
-        value: "4-5",
-        label: "每週 4～5 小時",
-        description: "可以安排固定學習時段。",
-      },
-      {
-        value: "6-10",
-        label: "每週 6～10 小時",
-        description: "有較充裕的時間進行學習與實作。",
-      },
-      {
-        value: "10+",
-        label: "每週 10 小時以上",
-        description: "希望集中時間進行深入學習。",
-      },
-    ];
+    const currentQuestion = computed(
+      () => questions[currentStep.value - 1] || questions[0]
+    );
+    const topics = questions[0].options;
+    const experienceLevels = questions[1].options;
+    const goals = questions[2].options;
+    const methods = questions[3].options;
+    const weeklyHours = questions[4].options;
 
     const labelFor = (options, value) =>
       options.find((option) => option.value === value)?.label || "";
@@ -623,6 +528,7 @@ export default {
       submitError,
       agentResult,
       agentMarkdownHtml,
+      currentQuestion,
       answers,
       topics,
       experienceLevels,
@@ -641,19 +547,12 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-$ink: #272b32;
-$muted: #737b83;
-$green: #526a84;
-$green-dark: #354d65;
-$line: #e5dfd4;
-$paper: #fffdf8;
-
 .page {
   position: relative;
   min-height: calc(100vh - 98px);
   overflow: hidden;
   padding: 0 7.3vw 30px;
-  color: $ink;
+  color: #272b32;
   text-align: left;
   background: #f6f1e6;
   isolation: isolate;
@@ -697,7 +596,7 @@ $paper: #fffdf8;
   place-items: center;
   border-radius: 12px 12px 12px 4px;
   color: #fff;
-  background: $green;
+  background: #526a84;
   font-size: 19px;
 }
 .brand-name {
@@ -867,7 +766,7 @@ $paper: #fffdf8;
   justify-content: space-between;
 }
 .step-label {
-  color: $green;
+  color: #526a84;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.19em;
@@ -909,7 +808,7 @@ $paper: #fffdf8;
 .question-content h2,
 .completion-view h2 {
   margin: 0;
-  color: $ink;
+  color: #272b32;
   font-size: clamp(24px, 2.25vw, 30px);
   font-weight: 500;
   line-height: 1.5;
@@ -935,9 +834,9 @@ $paper: #fffdf8;
   display: flex;
   align-items: center;
   width: 100%;
-  border: 1px solid $line;
+  border: 1px solid #e5dfd4;
   border-radius: 10px;
-  color: $ink;
+  color: #272b32;
   background: #fff;
   text-align: left;
   cursor: pointer;
@@ -1012,7 +911,7 @@ $paper: #fffdf8;
   height: 45px;
   margin-bottom: 12px;
   padding: 0 12px;
-  border: 1px solid $line;
+  border: 1px solid #e5dfd4;
   border-radius: 9px;
   background: #fff;
   font-size: 11px;
@@ -1031,7 +930,7 @@ $paper: #fffdf8;
   flex: 1;
   border: 0;
   outline: 0;
-  color: $ink;
+  color: #272b32;
   background: transparent;
   font: inherit;
   font-size: 11px;
@@ -1165,7 +1064,7 @@ $paper: #fffdf8;
   cursor: default;
 }
 .back-button:not(:disabled):hover {
-  color: $green-dark;
+  color: #354d65;
 }
 .footer-note {
   display: flex;
@@ -1183,7 +1082,7 @@ $paper: #fffdf8;
   padding: 12px 15px;
   border-radius: 8px;
   color: #fff;
-  background: $green-dark;
+  background: #354d65;
   font-size: 11px;
   letter-spacing: 0.04em;
 }
@@ -1278,7 +1177,7 @@ $paper: #fffdf8;
   margin-top: 16px;
   padding: 14px 16px;
   border-radius: 10px;
-  color: $ink;
+  color: #272b32;
   background: #f3f6f0;
 }
 .agent-result h3 {
@@ -1674,6 +1573,33 @@ input:focus-visible {
   color: #526a84;
   background: #e8edf1;
   font-size: 24px;
+}
+
+.loading-spinner {
+  position: relative;
+  color: transparent;
+}
+
+.loading-spinner::after {
+  width: 25px;
+  height: 25px;
+  border: 3px solid rgba(82, 106, 132, 0.2);
+  border-top-color: #526a84;
+  border-radius: 50%;
+  content: "";
+  animation: loading-spin 0.85s linear infinite;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner::after {
+    animation: none;
+  }
 }
 
 .response-empty h3 {

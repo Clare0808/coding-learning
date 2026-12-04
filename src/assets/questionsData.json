@@ -1,0 +1,143 @@
+[
+  {
+    "id": "topic",
+    "title": "你目前想學習什麼技術或領域？",
+    "hint": "選一個方向，或輸入你自己的答案。",
+    "inputPlaceholder": "輸入想學習的技術或領域…",
+    "inputLabel": "輸入想學習的技術或領域",
+    "options": [
+      {
+        "value": "web",
+        "label": "網頁開發",
+        "description": "打造網站與網頁應用"
+      },
+      {
+        "value": "app",
+        "label": "APP 設計",
+        "description": "設計自己的應用程式"
+      },
+      {
+        "value": "agent",
+        "label": "AI Agent 架設",
+        "description": "設計能自主執行任務的 AI"
+      },
+      {
+        "value": "scraping",
+        "label": "網路爬蟲",
+        "description": "從網頁擷取與整理資料"
+      }
+    ]
+  },
+  {
+    "id": "experience",
+    "title": "你對這項技術或領域的熟悉程度如何？",
+    "hint": "選擇最符合目前經驗的程度。",
+    "options": [
+      {
+        "value": "new",
+        "label": "完全沒接觸過",
+        "description": "我還不了解基本概念，想從零開始。"
+      },
+      {
+        "value": "beginner",
+        "label": "初學者",
+        "description": "我了解一些基本概念，但還不太能獨立使用。"
+      },
+      {
+        "value": "basic",
+        "label": "具備基礎",
+        "description": "我可以完成基本操作，希望進一步學習。"
+      },
+      {
+        "value": "experienced",
+        "label": "已有實作經驗",
+        "description": "我已經使用過，希望深入學習或改善實作能力。"
+      }
+    ]
+  },
+  {
+    "id": "goals",
+    "title": "學會之後，你希望完成什麼？",
+    "hint": "可以複選，也可以補充自己的目標。",
+    "allowMultiple": true,
+    "allowCustom": true,
+    "customPlaceholder": "寫下其他想完成的事…",
+    "options": [
+      {
+        "value": "foundation",
+        "label": "建立基礎知識",
+        "description": "理解基本概念與語法。"
+      },
+      {
+        "value": "project",
+        "label": "實際開發專案",
+        "description": "透過實作建立應用程式。"
+      },
+      {
+        "value": "study",
+        "label": "準備課程或考試",
+        "description": "為學校課程或測驗做準備。"
+      },
+      {
+        "value": "career",
+        "label": "提升工作能力",
+        "description": "應用於工作或職涯需求。"
+      }
+    ]
+  },
+  {
+    "id": "methods",
+    "title": "你喜歡透過什麼方式學習？",
+    "hint": "挑選所有你感興趣的方式。",
+    "allowMultiple": true,
+    "options": [
+      {
+        "value": "video",
+        "label": "影片教學",
+        "description": "透過影片示範與講解。"
+      },
+      {
+        "value": "reading",
+        "label": "文章與文件",
+        "description": "透過閱讀理解技術內容。"
+      },
+      {
+        "value": "practice",
+        "label": "實作與練習",
+        "description": "透過寫程式、練習題與操作學習。"
+      },
+      {
+        "value": "examples",
+        "label": "專案範例",
+        "description": "透過完整專案與實際案例學習。"
+      }
+    ]
+  },
+  {
+    "id": "weeklyHours",
+    "title": "你預計每週花多少時間學習？",
+    "hint": "選擇最接近目前生活安排的時數即可。",
+    "options": [
+      {
+        "value": "2-3",
+        "label": "每週 2～3 小時",
+        "description": "以零碎時間為主。"
+      },
+      {
+        "value": "4-5",
+        "label": "每週 4～5 小時",
+        "description": "可以安排固定學習時段。"
+      },
+      {
+        "value": "6-10",
+        "label": "每週 6～10 小時",
+        "description": "有較充裕的時間進行學習與實作。"
+      },
+      {
+        "value": "10+",
+        "label": "每週 10 小時以上",
+        "description": "希望集中時間進行深入學習。"
+      }
+    ]
+  }
+]
