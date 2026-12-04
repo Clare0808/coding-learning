@@ -486,7 +486,7 @@ export default {
       ].join("\n");
 
       try {
-        const response = await fetch("http://localhost:5000/api/call-agent", {
+        const response = await fetch("/api/call-agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ user_prompt: userPrompt }),

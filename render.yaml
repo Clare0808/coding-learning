@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: coding-learning
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: X_API_KEY
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
