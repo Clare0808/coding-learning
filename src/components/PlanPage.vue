@@ -1,446 +1,652 @@
 <template>
-  <div class="page">
+  <main class="page plan-page">
+    <header class="plan-heading">
+      <h1>規劃你的學習旅程</h1>
+    </header>
+
     <section class="planner-layout" aria-label="建立個人學習計畫">
-      <section class="question-card" aria-live="polite">
-        <div v-if="!isComplete">
-          <div class="card-topline">
-            <span class="step-label"
-              >STEP {{ String(currentStep).padStart(2, "0") }}</span
-            >
-            <span class="step-count"
-              >{{ String(currentStep).padStart(2, "0") }} <i>/</i> 05</span
-            >
-          </div>
-          <div class="progress-track" aria-label="問卷進度">
-            <span :style="{ width: `${(currentStep / 5) * 100}%` }"></span>
-          </div>
+      <section
+        class="question-card"
+        aria-live="polite"
+        :aria-busy="isSubmitting"
+      >
+        <div class="progress-track" aria-label="問卷進度">
+          <span :style="{ width: `${(currentStep / 5) * 100}%` }"></span>
+        </div>
 
-          <div class="question-content">
-            <template v-if="currentStep === 1">
-              <h2>你目前想學習什麼<br class="mobile-break" />技術或領域？</h2>
-              <p class="question-hint">選一個方向，或輸入你自己的答案。</p>
+        <div class="question-content">
+          <template v-if="currentStep === 1">
+            <h2>你目前想學習什麼技術或領域？</h2>
+            <p class="question-hint">選一個方向，或輸入你自己的答案。</p>
+            <div
+              class="topic-input-wrap"
+              :class="{ selected: answers.topicType === 'custom' }"
+            >
+              <input
+                v-model.trim="answers.customTopic"
+                type="text"
+                placeholder="輸入想學習的技術或領域…"
+                aria-label="輸入想學習的技術或領域"
+                @focus="answers.topicType = 'custom'"
+              />
+            </div>
+            <div class="options-grid topic-options">
+              <button
+                v-for="topic in topics"
+                :key="topic.value"
+                class="option-card topic-card"
+                :class="{ chosen: answers.topicType === topic.value }"
+                type="button"
+                :aria-pressed="answers.topicType === topic.value"
+                @click="selectTopic(topic.value)"
+              >
+                <span class="option-copy"
+                  ><strong>{{ topic.label }}</strong
+                  ><small>{{ topic.description }}</small></span
+                >
+                <span class="check-mark" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </template>
 
+          <template v-else-if="currentStep === 2">
+            <h2>你對這項技術或領域的熟悉程度如何？</h2>
+            <p class="question-hint">選擇最符合目前經驗的程度。</p>
+            <div class="options-list">
+              <button
+                v-for="level in experienceLevels"
+                :key="level.value"
+                class="option-card list-card"
+                :class="{ chosen: answers.experience === level.value }"
+                type="button"
+                :aria-pressed="answers.experience === level.value"
+                @click="answers.experience = level.value"
+              >
+                <span class="option-copy"
+                  ><strong>{{ level.label }}</strong
+                  ><small>{{ level.description }}</small></span
+                >
+                <span class="radio-mark" aria-hidden="true"><span></span></span>
+              </button>
+            </div>
+          </template>
+
+          <template v-else-if="currentStep === 3">
+            <h2>學會之後，你希望完成什麼？</h2>
+            <p class="question-hint">可以複選，也可以補充自己的目標。</p>
+            <div class="options-grid goal-options">
+              <button
+                v-for="goal in goals"
+                :key="goal.value"
+                class="option-card goal-card"
+                :class="{ chosen: answers.goals.includes(goal.value) }"
+                type="button"
+                :aria-pressed="answers.goals.includes(goal.value)"
+                @click="toggleSelection('goals', goal.value)"
+              >
+                <span class="option-copy"
+                  ><strong>{{ goal.label }}</strong
+                  ><small>{{ goal.description }}</small></span
+                >
+                <span class="check-mark" aria-hidden="true">✓</span>
+              </button>
+            </div>
+            <label class="optional-input">
               <div
                 class="topic-input-wrap"
-                :class="{ selected: answers.topicType === 'custom' }"
+                :class="{ selected: Boolean(answers.customGoal) }"
               >
-                <span class="input-sparkle" aria-hidden="true">✳</span>
-                <input
-                  v-model.trim="answers.customTopic"
-                  type="text"
-                  placeholder="打字輸入，例如：Python、UI 設計…"
-                  aria-label="輸入想學習的技術或領域"
-                  @focus="answers.topicType = 'custom'"
-                />
-                <span class="input-shortcut">自由輸入</span>
-              </div>
-
-              <div class="options-grid topic-options">
-                <button
-                  v-for="topic in topics"
-                  :key="topic.value"
-                  class="option-card topic-card"
-                  :class="{ chosen: answers.topicType === topic.value }"
-                  type="button"
-                  :aria-pressed="answers.topicType === topic.value"
-                  @click="selectTopic(topic.value)"
-                >
-                  <span class="option-copy"
-                    ><strong>{{ topic.label }}</strong
-                    ><small>{{ topic.description }}</small></span
-                  >
-                  <span class="check-mark" aria-hidden="true">✓</span>
-                </button>
-              </div>
-            </template>
-
-            <template v-else-if="currentStep === 2">
-              <h2>
-                你對這項技術或領域<br class="mobile-break" />的熟悉程度如何？
-              </h2>
-
-              <div class="options-list">
-                <button
-                  v-for="level in experienceLevels"
-                  :key="level.value"
-                  class="option-card list-card"
-                  :class="{ chosen: answers.experience === level.value }"
-                  type="button"
-                  :aria-pressed="answers.experience === level.value"
-                  @click="answers.experience = level.value"
-                >
-                  <span class="option-copy"
-                    ><strong>{{ level.label }}</strong
-                    ><small>{{ level.description }}</small></span
-                  >
-                  <span class="radio-mark" aria-hidden="true"
-                    ><span></span
-                  ></span>
-                </button>
-              </div>
-            </template>
-
-            <template v-else-if="currentStep === 3">
-              <h2>學會之後，你希望<br class="mobile-break" />完成什麼？</h2>
-              <p class="question-hint">可以複選，也可以補充自己的目標。</p>
-
-              <div class="options-grid goal-options">
-                <button
-                  v-for="goal in goals"
-                  :key="goal.value"
-                  class="option-card goal-card"
-                  :class="{ chosen: answers.goals.includes(goal.value) }"
-                  type="button"
-                  :aria-pressed="answers.goals.includes(goal.value)"
-                  @click="toggleSelection('goals', goal.value)"
-                >
-                  <span class="option-copy"
-                    ><strong>{{ goal.label }}</strong
-                    ><small>{{ goal.description }}</small></span
-                  >
-                  <span class="check-mark" aria-hidden="true">✓</span>
-                </button>
-              </div>
-              <label class="optional-input">
-                <span>還有其他想完成的事嗎？</span>
                 <input
                   v-model.trim="answers.customGoal"
                   type="text"
-                  placeholder="選填，寫下你的目標…"
+                  placeholder="寫下其他想完成的事…"
                 />
-              </label>
-            </template>
-
-            <template v-else-if="currentStep === 4">
-              <h2>你喜歡透過什麼<br class="mobile-break" />方式學習？</h2>
-              <p class="question-hint">挑選所有你感興趣的方式。</p>
-
-              <div class="options-grid method-options">
-                <button
-                  v-for="method in methods"
-                  :key="method.value"
-                  class="option-card method-card"
-                  :class="{ chosen: answers.methods.includes(method.value) }"
-                  type="button"
-                  :aria-pressed="answers.methods.includes(method.value)"
-                  @click="toggleSelection('methods', method.value)"
-                >
-                  <span class="option-copy"
-                    ><strong>{{ method.label }}</strong
-                    ><small>{{ method.description }}</small></span
-                  >
-                  <span class="check-mark" aria-hidden="true">✓</span>
-                </button>
               </div>
-            </template>
+            </label>
+          </template>
 
-            <template v-else>
-              <h2>你預計每週花多少<br class="mobile-break" />時間學習？</h2>
-              <p class="question-hint">選擇最接近目前生活安排的時數即可。</p>
-
-              <div class="options-list hours-options">
-                <button
-                  v-for="time in weeklyHours"
-                  :key="time.value"
-                  class="option-card list-card time-card"
-                  :class="{ chosen: answers.hours === time.value }"
-                  type="button"
-                  :aria-pressed="answers.hours === time.value"
-                  @click="answers.hours = time.value"
+          <template v-else-if="currentStep === 4">
+            <h2>你喜歡透過什麼方式學習？</h2>
+            <p class="question-hint">挑選所有你感興趣的方式。</p>
+            <div class="options-grid method-options">
+              <button
+                v-for="method in methods"
+                :key="method.value"
+                class="option-card method-card"
+                :class="{ chosen: answers.methods.includes(method.value) }"
+                type="button"
+                :aria-pressed="answers.methods.includes(method.value)"
+                @click="toggleSelection('methods', method.value)"
+              >
+                <span class="option-copy"
+                  ><strong>{{ method.label }}</strong
+                  ><small>{{ method.description }}</small></span
                 >
-                  <span class="option-copy"
-                    ><strong>{{ time.label }}</strong
-                    ><small>{{ time.description }}</small></span
-                  >
-                  <span class="radio-mark" aria-hidden="true"
-                    ><span></span
-                  ></span>
-                </button>
-              </div>
-            </template>
-          </div>
+                <span class="check-mark" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </template>
 
-          <div class="card-footer">
-            <button
-              class="back-button"
-              type="button"
-              :disabled="currentStep === 1"
-              @click="previousStep"
-            >
-              <span aria-hidden="true">←</span> 上一步
-            </button>
-            <button
-              class="next-button"
-              type="button"
-              :disabled="!canContinue"
-              @click="nextStep"
-            >
-              {{ currentStep === 5 ? "完成設定" : "繼續" }}
-              <span aria-hidden="true">{{
-                currentStep === 5 ? "✓" : "→"
-              }}</span>
-            </button>
-          </div>
+          <template v-else>
+            <h2>你預計每週花多少時間學習？</h2>
+            <p class="question-hint">選擇最接近目前生活安排的時數即可。</p>
+            <div class="options-list hours-options">
+              <button
+                v-for="time in weeklyHours"
+                :key="time.value"
+                class="option-card list-card time-card"
+                :class="{ chosen: answers.hours === time.value }"
+                type="button"
+                :aria-pressed="answers.hours === time.value"
+                @click="answers.hours = time.value"
+              >
+                <span class="option-copy"
+                  ><strong>{{ time.label }}</strong
+                  ><small>{{ time.description }}</small></span
+                >
+                <span class="radio-mark" aria-hidden="true"><span></span></span>
+              </button>
+            </div>
+          </template>
         </div>
 
-        <div v-else class="completion-view">
-          <h2>學習計畫準備好了！</h2>
-
-          <div class="summary-card">
-            <div class="summary-heading">
-              <strong>你的學習設定</strong>
-            </div>
-            <div class="summary-row">
-              <span>學習主題</span><strong>{{ topicSummary }}</strong>
-            </div>
-            <div class="summary-row">
-              <span>熟悉程度</span
-              ><strong>{{
-                labelFor(experienceLevels, answers.experience)
-              }}</strong>
-            </div>
-            <div class="summary-row">
-              <span>預期目標</span><strong>{{ goalSummary }}</strong>
-            </div>
-            <div class="summary-row">
-              <span>學習方式</span><strong>{{ methodSummary }}</strong>
-            </div>
-            <div class="summary-row">
-              <span>每週投入</span
-              ><strong>{{ labelFor(weeklyHours, answers.hours) }}</strong>
-            </div>
-          </div>
-
-          <div class="completion-actions">
-            <button
-              class="back-button"
-              type="button"
-              @click="
-                isComplete = false;
-                currentStep = 5;
-              "
-            >
-              ← 返回修改
-            </button>
-            <button class="next-button" type="button" @click="restart">
-              重新填寫 <span aria-hidden="true">↻</span>
-            </button>
-          </div>
+        <div class="card-footer">
+          <button
+            class="back-button"
+            type="button"
+            :disabled="currentStep === 1"
+            @click="previousStep"
+          >
+            上一步
+          </button>
+          <button
+            class="next-button"
+            type="button"
+            :disabled="!canContinue || isSubmitting"
+            @click="nextStep"
+          >
+            {{
+              isSubmitting
+                ? "AI 分析中"
+                : currentStep === 5
+                ? "送出並分析"
+                : "繼續"
+            }}
+          </button>
         </div>
       </section>
+
+      <aside class="response-card" aria-live="polite" :aria-busy="isSubmitting">
+        <div class="response-heading">
+          <span class="response-icon" aria-hidden="true">✦</span>
+          <div>
+            <h2>AI 分析結果</h2>
+          </div>
+          <span class="response-status">{{
+            agentResult ? "已完成" : isSubmitting ? "分析中" : "未建立"
+          }}</span>
+        </div>
+
+        <div v-if="isSubmitting" class="response-empty">
+          <span class="empty-symbol" aria-hidden="true">◌</span>
+          <h3>正在整理你的學習規劃</h3>
+          <p>AI 正依照回答分析學習方向與合適教材。</p>
+        </div>
+        <div
+          v-else-if="submitError"
+          class="response-empty response-error"
+          role="alert"
+        >
+          <span class="empty-symbol" aria-hidden="true">!</span>
+          <h3>暫時無法取得回應</h3>
+          <p>{{ submitError }}</p>
+        </div>
+        <div v-else-if="agentResult" class="response-result">
+          <div class="response-markdown" v-html="agentMarkdownHtml"></div>
+        </div>
+        <div v-else class="response-empty">
+          <span class="empty-symbol" aria-hidden="true">⌁</span>
+          <h3>尚未建立 AI 回應</h3>
+          <p>完成左側循序問題後，AI 的教材分析結果會顯示在這裡。</p>
+        </div>
+      </aside>
     </section>
-  </div>
+  </main>
 </template>
 
 <script>
+import { computed, reactive, ref } from "vue";
+
 export default {
   name: "PlanPage",
-  data() {
-    return {
-      currentStep: 1,
-      isComplete: false,
-      answers: {
-        topicType: "",
-        customTopic: "",
-        experience: "",
-        goals: [],
-        customGoal: "",
-        methods: [],
-        hours: "",
+  setup() {
+    const currentStep = ref(1);
+    const isSubmitting = ref(false);
+    const submitError = ref("");
+    const agentResult = ref("");
+
+    const answers = reactive({
+      topicType: "",
+      customTopic: "",
+      experience: "",
+      goals: [],
+      customGoal: "",
+      methods: [],
+      hours: "",
+    });
+
+    const topics = [
+      { value: "web", label: "網頁開發", description: "打造網站與網頁應用" },
+      { value: "app", label: "APP 設計", description: "設計自己的應用程式" },
+      {
+        value: "agent",
+        label: "AI Agent 架設",
+        description: "設計能自主執行任務的 AI",
       },
-      topics: [
-        {
-          value: "web",
-          label: "網頁開發",
-          description: "打造網站與網頁應用",
-        },
-        {
-          value: "app",
-          label: "APP 設計",
-          description: "設計自己的應用程式",
-        },
-        {
-          value: "agent",
-          label: "AI Agent 架設",
-          description: "設計能自主執行任務的 AI",
-        },
-        {
-          value: "scraping",
-          label: "網路爬蟲",
-          description: "從網頁擷取與整理資料",
-        },
-      ],
-      experienceLevels: [
-        {
-          value: "new",
-          label: "完全沒接觸過",
-          description: "我還不了解基本概念，想從零開始。",
-        },
-        {
-          value: "beginner",
-          label: "初學者",
-          description: "我了解一些基本概念，但還不太能獨立使用。",
-        },
-        {
-          value: "basic",
-          label: "具備基礎",
-          description: "我可以完成基本操作，希望進一步學習。",
-        },
-        {
-          value: "experienced",
-          label: "已有實作經驗",
-          description: "我已經使用過，希望深入學習或改善實作能力。",
-        },
-      ],
-      goals: [
-        {
-          value: "foundation",
-          label: "建立基礎知識",
-          description: "理解基本概念與語法。",
-        },
-        {
-          value: "project",
-          label: "實際開發專案",
-          description: "透過實作建立應用程式。",
-        },
-        {
-          value: "study",
-          label: "準備課程或考試",
-          description: "為學校課程或測驗做準備。",
-        },
-        {
-          value: "career",
-          label: "提升工作能力",
-          description: "應用於工作或職涯需求。",
-        },
-      ],
-      methods: [
-        {
-          value: "video",
-          label: "影片教學",
-          description: "透過影片示範與講解。",
-        },
-        {
-          value: "reading",
-          label: "文章與文件",
-          description: "透過閱讀理解技術內容。",
-        },
-        {
-          value: "practice",
-          label: "實作與練習",
-          description: "透過寫程式、練習題與操作學習。",
-        },
-        {
-          value: "examples",
-          label: "專案範例",
-          description: "透過完整專案與實際案例學習。",
-        },
-      ],
-      weeklyHours: [
-        {
-          value: "2-3",
-          label: "每週 2～3 小時",
-          description: "以零碎時間為主。",
-        },
-        {
-          value: "4-5",
-          label: "每週 4～5 小時",
-          description: "可以安排固定學習時段。",
-        },
-        {
-          value: "6-10",
-          label: "每週 6～10 小時",
-          description: "有較充裕的時間進行學習與實作。",
-        },
-        {
-          value: "10+",
-          label: "每週 10 小時以上",
-          description: "希望集中時間進行深入學習。",
-        },
-      ],
+      {
+        value: "scraping",
+        label: "網路爬蟲",
+        description: "從網頁擷取與整理資料",
+      },
+    ];
+
+    const experienceLevels = [
+      {
+        value: "new",
+        label: "完全沒接觸過",
+        description: "我還不了解基本概念，想從零開始。",
+      },
+      {
+        value: "beginner",
+        label: "初學者",
+        description: "我了解一些基本概念，但還不太能獨立使用。",
+      },
+      {
+        value: "basic",
+        label: "具備基礎",
+        description: "我可以完成基本操作，希望進一步學習。",
+      },
+      {
+        value: "experienced",
+        label: "已有實作經驗",
+        description: "我已經使用過，希望深入學習或改善實作能力。",
+      },
+    ];
+
+    const goals = [
+      {
+        value: "foundation",
+        label: "建立基礎知識",
+        description: "理解基本概念與語法。",
+      },
+      {
+        value: "project",
+        label: "實際開發專案",
+        description: "透過實作建立應用程式。",
+      },
+      {
+        value: "study",
+        label: "準備課程或考試",
+        description: "為學校課程或測驗做準備。",
+      },
+      {
+        value: "career",
+        label: "提升工作能力",
+        description: "應用於工作或職涯需求。",
+      },
+    ];
+
+    const methods = [
+      {
+        value: "video",
+        label: "影片教學",
+        description: "透過影片示範與講解。",
+      },
+      {
+        value: "reading",
+        label: "文章與文件",
+        description: "透過閱讀理解技術內容。",
+      },
+      {
+        value: "practice",
+        label: "實作與練習",
+        description: "透過寫程式、練習題與操作學習。",
+      },
+      {
+        value: "examples",
+        label: "專案範例",
+        description: "透過完整專案與實際案例學習。",
+      },
+    ];
+
+    const weeklyHours = [
+      {
+        value: "2-3",
+        label: "每週 2～3 小時",
+        description: "以零碎時間為主。",
+      },
+      {
+        value: "4-5",
+        label: "每週 4～5 小時",
+        description: "可以安排固定學習時段。",
+      },
+      {
+        value: "6-10",
+        label: "每週 6～10 小時",
+        description: "有較充裕的時間進行學習與實作。",
+      },
+      {
+        value: "10+",
+        label: "每週 10 小時以上",
+        description: "希望集中時間進行深入學習。",
+      },
+    ];
+
+    const labelFor = (options, value) =>
+      options.find((option) => option.value === value)?.label || "";
+
+    const escapeHtml = (value) =>
+      value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const renderInlineMarkdown = (value) => {
+      const codeSpans = [];
+      let html = escapeHtml(value).replace(/`([^`]+)`/g, (_match, code) => {
+        const token = `@@CODE${codeSpans.length}@@`;
+        codeSpans.push(`<code>${code}</code>`);
+        return token;
+      });
+
+      html = html
+        .replace(
+          /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+          '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+        )
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+
+      return html.replace(
+        /@@CODE(\d+)@@/g,
+        (_match, index) => codeSpans[index]
+      );
     };
-  },
-  computed: {
-    canContinue() {
-      if (this.currentStep === 1) {
-        return this.answers.topicType === "custom"
-          ? this.answers.customTopic.trim().length > 0
-          : this.answers.topicType.length > 0;
+
+    const renderMarkdown = (markdown) => {
+      const lines = String(markdown || "")
+        .replace(/\r/g, "")
+        .split("\n");
+      const blocks = [];
+      let paragraph = [];
+      let listItems = [];
+      let listType = "";
+      let codeLines = [];
+      let inCode = false;
+
+      const flushParagraph = () => {
+        if (paragraph.length) {
+          blocks.push(
+            `<p>${paragraph.map(renderInlineMarkdown).join("<br>")}</p>`
+          );
+          paragraph = [];
+        }
+      };
+      const flushList = () => {
+        if (listItems.length) {
+          blocks.push(
+            `<${listType}>${listItems
+              .map((item) => `<li>${renderInlineMarkdown(item)}</li>`)
+              .join("")}</${listType}>`
+          );
+          listItems = [];
+          listType = "";
+        }
+      };
+      const cellsFromRow = (row) =>
+        row
+          .trim()
+          .replace(/^\|/, "")
+          .replace(/\|$/, "")
+          .split("|")
+          .map((cell) => cell.trim());
+
+      for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index];
+
+        if (line.trim().startsWith("```")) {
+          flushParagraph();
+          flushList();
+          if (inCode) {
+            blocks.push(
+              `<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`
+            );
+            codeLines = [];
+          }
+          inCode = !inCode;
+          continue;
+        }
+        if (inCode) {
+          codeLines.push(line);
+          continue;
+        }
+        if (!line.trim()) {
+          flushParagraph();
+          flushList();
+          continue;
+        }
+
+        const tableSeparator = lines[index + 1] || "";
+        if (
+          line.includes("|") &&
+          /^\s*\|?\s*:?-{3,}.*\|/.test(tableSeparator)
+        ) {
+          flushParagraph();
+          flushList();
+          const headers = cellsFromRow(line);
+          const rows = [];
+          index += 2;
+          while (index < lines.length && lines[index].includes("|")) {
+            rows.push(cellsFromRow(lines[index]));
+            index += 1;
+          }
+          index -= 1;
+          blocks.push(
+            `<div class="markdown-table-wrap"><table><thead><tr>${headers
+              .map((cell) => `<th>${renderInlineMarkdown(cell)}</th>`)
+              .join("")}</tr></thead><tbody>${rows
+              .map(
+                (row) =>
+                  `<tr>${headers
+                    .map(
+                      (_header, cellIndex) =>
+                        `<td>${renderInlineMarkdown(row[cellIndex] || "")}</td>`
+                    )
+                    .join("")}</tr>`
+              )
+              .join("")}</tbody></table></div>`
+          );
+          continue;
+        }
+
+        const heading = line.match(/^(#{1,4})\s+(.+)$/);
+        if (heading) {
+          flushParagraph();
+          flushList();
+          const level = heading[1].length;
+          blocks.push(
+            `<h${level}>${renderInlineMarkdown(heading[2])}</h${level}>`
+          );
+          continue;
+        }
+
+        const unorderedItem = line.match(/^\s*[-*+]\s+(.+)$/);
+        const orderedItem = line.match(/^\s*\d+[.)]\s+(.+)$/);
+        if (unorderedItem || orderedItem) {
+          flushParagraph();
+          const nextType = orderedItem ? "ol" : "ul";
+          if (listType && listType !== nextType) flushList();
+          listType = nextType;
+          listItems.push((unorderedItem || orderedItem)[1]);
+          continue;
+        }
+
+        flushList();
+        const quote = line.match(/^>\s?(.*)$/);
+        if (quote) {
+          flushParagraph();
+          blocks.push(
+            `<blockquote>${renderInlineMarkdown(quote[1])}</blockquote>`
+          );
+          continue;
+        }
+        if (/^\s*([-*_]\s*){3,}$/.test(line)) {
+          flushParagraph();
+          blocks.push("<hr>");
+          continue;
+        }
+        paragraph.push(line);
       }
-      if (this.currentStep === 2) return Boolean(this.answers.experience);
-      if (this.currentStep === 3)
-        return (
-          this.answers.goals.length > 0 ||
-          this.answers.customGoal.trim().length > 0
+
+      if (inCode)
+        blocks.push(
+          `<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`
         );
-      if (this.currentStep === 4) return this.answers.methods.length > 0;
-      return Boolean(this.answers.hours);
-    },
-    topicSummary() {
-      if (this.answers.topicType === "custom") return this.answers.customTopic;
-      return this.labelFor(this.topics, this.answers.topicType);
-    },
-    goalSummary() {
-      const selected = this.goals
-        .filter((goal) => this.answers.goals.includes(goal.value))
-        .map((goal) => goal.label);
-      if (this.answers.customGoal) selected.push(this.answers.customGoal);
-      return selected.join("、");
-    },
-    methodSummary() {
-      return this.methods
-        .filter((method) => this.answers.methods.includes(method.value))
-        .map((method) => method.label)
-        .join("、");
-    },
-  },
-  methods: {
-    selectTopic(value) {
-      this.answers.topicType = value;
-      this.answers.customTopic = "";
-    },
-    toggleSelection(key, value) {
-      const selected = this.answers[key];
-      this.answers[key] = selected.includes(value)
+      flushParagraph();
+      flushList();
+      return blocks.join("");
+    };
+
+    const agentMarkdownHtml = computed(() => renderMarkdown(agentResult.value));
+
+    const canContinue = computed(() => {
+      if (currentStep.value === 1) {
+        return answers.topicType === "custom"
+          ? answers.customTopic.trim().length > 0
+          : Boolean(answers.topicType);
+      }
+
+      if (currentStep.value === 2) return Boolean(answers.experience);
+
+      if (currentStep.value === 3) {
+        return answers.goals.length > 0 || answers.customGoal.trim().length > 0;
+      }
+
+      if (currentStep.value === 4) return answers.methods.length > 0;
+
+      return Boolean(answers.hours);
+    });
+
+    const selectTopic = (value) => {
+      answers.topicType = value;
+      answers.customTopic = "";
+    };
+
+    const toggleSelection = (key, value) => {
+      const selected = answers[key];
+      answers[key] = selected.includes(value)
         ? selected.filter((item) => item !== value)
         : [...selected, value];
-    },
-    labelFor(options, value) {
-      const option = options.find((item) => item.value === value);
-      return option ? option.label : "";
-    },
-    nextStep() {
-      if (!this.canContinue) return;
-      if (this.currentStep < 5) this.currentStep += 1;
-      else this.isComplete = true;
-    },
-    previousStep() {
-      if (this.currentStep > 1) this.currentStep -= 1;
-    },
-    restart() {
-      this.currentStep = 1;
-      this.isComplete = false;
-      this.answers = {
-        topicType: "",
-        customTopic: "",
-        experience: "",
-        goals: [],
-        customGoal: "",
-        methods: [],
-        hours: "",
-      };
-    },
+    };
+
+    const submitAnswers = async () => {
+      isSubmitting.value = true;
+      submitError.value = "";
+
+      const topic =
+        answers.topicType === "custom"
+          ? answers.customTopic.trim()
+          : labelFor(topics, answers.topicType);
+
+      const selectedGoals = goals
+        .filter((goal) => answers.goals.includes(goal.value))
+        .map((goal) => goal.label);
+
+      if (answers.customGoal.trim())
+        selectedGoals.push(answers.customGoal.trim());
+
+      const selectedMethods = methods
+        .filter((method) => answers.methods.includes(method.value))
+        .map((method) => method.label);
+
+      const userPrompt = [
+        `學習主題：${topic}`,
+        `熟悉程度：${labelFor(experienceLevels, answers.experience)}`,
+        `學習目標：${selectedGoals.join("、")}`,
+        `偏好的學習方式：${selectedMethods.join("、")}`,
+        `每週可投入時間：${labelFor(weeklyHours, answers.hours)}`,
+        "請依照以上需求分析適合的技術模組，並搜尋推薦教材，整理成階段式學習路線。",
+      ].join("\n");
+
+      try {
+        const response = await fetch("http://localhost:5000/api/call-agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_prompt: userPrompt }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data.error || `後端回應錯誤（${response.status}）`);
+        }
+
+        if (!data.result) throw new Error("Agent 沒有回傳學習規劃結果。");
+
+        agentResult.value = data.result;
+      } catch (error) {
+        submitError.value = error.message || "無法連線到後端 Agent。";
+      } finally {
+        isSubmitting.value = false;
+      }
+    };
+
+    const nextStep = async () => {
+      if (!canContinue.value || isSubmitting.value) return;
+
+      if (currentStep.value < 5) currentStep.value += 1;
+      else await submitAnswers();
+    };
+
+    const previousStep = () => {
+      if (currentStep.value > 1) currentStep.value -= 1;
+
+      submitError.value = "";
+      agentResult.value = "";
+    };
+
+    return {
+      currentStep,
+      isSubmitting,
+      submitError,
+      agentResult,
+      agentMarkdownHtml,
+      answers,
+      topics,
+      experienceLevels,
+      goals,
+      methods,
+      weeklyHours,
+      canContinue,
+      labelFor,
+      selectTopic,
+      toggleSelection,
+      nextStep,
+      previousStep,
+    };
   },
 };
 </script>
 
 <style lang="scss" scoped>
-$ink: #243a32;
-$muted: #819087;
-$green: #527765;
-$green-dark: #365b49;
-$line: #e5e9e2;
-$paper: #fffefa;
+$ink: #272b32;
+$muted: #737b83;
+$green: #526a84;
+$green-dark: #354d65;
+$line: #e5dfd4;
+$paper: #fffdf8;
 
 .page {
   position: relative;
@@ -449,7 +655,7 @@ $paper: #fffefa;
   padding: 0 7.3vw 30px;
   color: $ink;
   text-align: left;
-  background: #f4f5ef;
+  background: #f6f1e6;
   isolation: isolate;
 }
 
@@ -492,12 +698,10 @@ $paper: #fffefa;
   border-radius: 12px 12px 12px 4px;
   color: #fff;
   background: $green;
-  font-family: serif;
   font-size: 19px;
 }
 .brand-name {
   margin: 0;
-  font-family: serif;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -516,9 +720,10 @@ $paper: #fffefa;
 }
 
 .planner-layout {
+  width: 100%;
   display: grid;
-  grid-template-columns: minmax(250px, 0.72fr) minmax(540px, 1.28fr);
-  gap: clamp(35px, 6vw, 88px);
+  grid-template-columns: 40% 60%;
+  gap: 20px;
   align-items: center;
   max-width: 1200px;
   min-height: 660px;
@@ -544,7 +749,6 @@ $paper: #fffefa;
 }
 .intro-panel h1 {
   margin: 0;
-  font-family: serif;
   font-size: clamp(33px, 3.4vw, 47px);
   font-weight: 500;
   line-height: 1.42;
@@ -629,7 +833,6 @@ $paper: #fffefa;
   right: 12px;
   bottom: 15px;
   color: #f9fbf6;
-  font-family: serif;
   font-size: 17px;
   line-height: 1.55;
   letter-spacing: 0.08em;
@@ -656,6 +859,7 @@ $paper: #fffefa;
   border-radius: 19px;
   background: rgba(255, 254, 250, 0.96);
   box-shadow: 0 20px 60px rgba(63, 86, 68, 0.08);
+  position: relative;
 }
 .card-topline {
   display: flex;
@@ -689,7 +893,7 @@ $paper: #fffefa;
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #78927c;
+  background: #526a84;
   transition: width 0.25s ease;
 }
 .question-content {
@@ -706,7 +910,6 @@ $paper: #fffefa;
 .completion-view h2 {
   margin: 0;
   color: $ink;
-  font-family: serif;
   font-size: clamp(24px, 2.25vw, 30px);
   font-weight: 500;
   line-height: 1.5;
@@ -725,6 +928,7 @@ $paper: #fffefa;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  margin: 20px 0;
 }
 .option-card {
   position: relative;
@@ -737,8 +941,7 @@ $paper: #fffefa;
   background: #fff;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.18s ease, background 0.18s ease,
-    transform 0.18s ease;
+  transition: all 0.2s ease;
 }
 .option-card:hover {
   border-color: #a7b9a5;
@@ -803,6 +1006,8 @@ $paper: #fffefa;
 }
 .topic-input-wrap {
   display: flex;
+  width: 100%;
+  min-width: 0;
   align-items: center;
   height: 45px;
   margin-bottom: 12px;
@@ -810,11 +1015,10 @@ $paper: #fffefa;
   border: 1px solid $line;
   border-radius: 9px;
   background: #fff;
-  transition: border-color 0.18s ease, background 0.18s ease;
-}
-.topic-input-wrap.selected {
-  border-color: #6f8d76;
-  background: #f7f9f5;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  transition: all 0.2s ease;
 }
 .input-sparkle {
   margin-right: 9px;
@@ -832,10 +1036,15 @@ $paper: #fffefa;
   font: inherit;
   font-size: 11px;
 }
-.topic-input-wrap input::placeholder,
-.optional-input input::placeholder {
-  color: #b2bab2;
+
+.topic-input-wrap input {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
 }
+
 .input-shortcut {
   color: #a0aaa1;
   font-size: 9px;
@@ -860,7 +1069,6 @@ $paper: #fffefa;
   border-radius: 9px;
   color: #78917a;
   background: #f0f3ed;
-  font-family: serif;
   font-size: 12px;
 }
 .list-card .option-copy {
@@ -896,16 +1104,16 @@ $paper: #fffefa;
 }
 .optional-input {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid $line;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 0;
   color: #8c978e;
   font-size: 10px;
 }
 .optional-input span {
-  flex: 0 0 auto;
+  flex: none;
 }
 .goal-options .goal-card,
 .method-options .method-card {
@@ -926,12 +1134,15 @@ $paper: #fffefa;
   font-size: 19px;
 }
 .card-footer {
+  width: 85%;
   display: flex;
+  justify-content: center;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-top: 18px;
-  border-top: 1px solid #eef0eb;
+  position: absolute;
+  bottom: 0px;
+  left: 50%;
+  transform: translate(-50%, -50%);
 }
 .back-button,
 .next-button {
@@ -940,9 +1151,8 @@ $paper: #fffefa;
   justify-content: center;
   gap: 9px;
   border: 0;
-  font-family: inherit;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease;
+  transition: all 0.2s ease;
 }
 .back-button {
   padding: 9px 0;
@@ -1055,6 +1265,37 @@ $paper: #fffefa;
   align-items: center;
   justify-content: space-between;
   margin-top: 17px;
+}
+.submit-error {
+  margin: 10px 0 0;
+  color: #a14e43;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: right;
+}
+.agent-result {
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  color: $ink;
+  background: #f3f6f0;
+}
+.agent-result h3 {
+  margin: 0 0 8px;
+  color: #587561;
+  font-size: 12px;
+  font-weight: 600;
+}
+.agent-result pre {
+  max-height: 260px;
+  margin: 0;
+  overflow: auto;
+  color: #59675d;
+  font-size: 11px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .page-footer {
   display: flex;
@@ -1286,6 +1527,637 @@ input:focus-visible {
   }
   .footer-note {
     font-size: 8px;
+  }
+}
+
+.plan-page {
+  padding-top: 30px;
+  background: #f6f1e6;
+}
+
+.plan-heading {
+  max-width: 1200px;
+  margin: 0 auto 18px;
+  text-align: left;
+}
+
+.plan-heading p {
+  margin: 0;
+  color: #8e9290;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.plan-heading h1 {
+  margin: 6px 0 0;
+  color: #272b32;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.plan-heading span {
+  display: block;
+  margin-top: 6px;
+  color: #737b83;
+  font-size: 12px;
+}
+
+.planner-layout {
+  grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
+  gap: 18px;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.question-card,
+.response-card {
+  min-width: 0;
+  min-height: 620px;
+  border: 1px solid #e5dfd4;
+  border-radius: 17px;
+  background: #fffdf8;
+  box-shadow: 0 12px 34px rgba(47, 50, 53, 0.06);
+}
+
+.question-card {
+  padding: 27px 29px 23px;
+}
+
+.question-content {
+  min-height: 455px;
+  padding-top: 27px;
+}
+
+.question-kicker {
+  margin: 0 0 8px;
+  color: #b9955d;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.question-content h2 {
+  font-size: clamp(22px, 2vw, 27px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.response-card {
+  display: flex;
+  flex-direction: column;
+  padding: 25px;
+}
+
+.response-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #eee9df;
+}
+
+.response-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  color: #526a84;
+  background: #e8edf1;
+  font-size: 16px;
+}
+
+.response-heading p {
+  margin: 0 0 4px;
+  color: #9a9f99;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.response-heading h2 {
+  margin: 0;
+  color: #272b32;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.response-status {
+  margin-left: auto;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #737b83;
+  background: #f2efe8;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.response-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.response-empty .empty-symbol {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border-radius: 16px;
+  color: #526a84;
+  background: #e8edf1;
+  font-size: 24px;
+}
+
+.response-empty h3 {
+  margin: 15px 0 0;
+  color: #272b32;
+  font-size: 14px;
+}
+
+.response-empty p {
+  max-width: 300px;
+  margin: 8px 0 0;
+  color: #737b83;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.response-error .empty-symbol {
+  color: #a36c70;
+  background: #f4e6e3;
+}
+
+.response-result {
+  flex: 1;
+  margin-top: 18px;
+  overflow: auto;
+}
+
+.response-result pre {
+  margin: 0;
+  color: #41474d;
+  font-size: 12px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .planner-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .question-card,
+  .response-card {
+    min-height: 0;
+  }
+
+  .question-content {
+    min-height: 0;
+    padding-bottom: 28px;
+  }
+
+  .response-card {
+    min-height: 300px;
+  }
+}
+
+@media (max-width: 600px) {
+  .plan-page {
+    padding: 19px 13px 28px;
+  }
+
+  .plan-heading h1 {
+    font-size: 22px;
+  }
+
+  .question-card,
+  .response-card {
+    padding: 20px 17px;
+  }
+
+  .question-content h2 {
+    font-size: 21px;
+  }
+}
+
+.plan-page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 21px 28px 24px;
+}
+
+.plan-heading {
+  width: 100%;
+  max-width: none;
+  align-self: flex-start;
+  flex: 0 0 auto;
+  margin: 0 0 13px;
+  text-align: left;
+}
+
+.planner-layout {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1.08fr) minmax(300px, 0.92fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.question-card,
+.response-card {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.question-card {
+  height: 100%;
+  max-height: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  padding: 23px 25px 18px;
+}
+
+.question-content {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: visible;
+  padding-top: 13px;
+}
+
+.card-footer {
+  flex: 0 0 auto;
+  margin-top: 8px;
+  padding-top: 10px;
+}
+
+.response-card {
+  height: 100%;
+  padding: 22px;
+}
+
+.response-result {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #c8d1d9 transparent;
+  scrollbar-width: thin;
+}
+
+.response-markdown {
+  color: #41474d;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.response-markdown > :first-child {
+  margin-top: 0;
+}
+
+.response-markdown h1,
+.response-markdown h2,
+.response-markdown h3,
+.response-markdown h4 {
+  margin: 1.15em 0 0.45em;
+  color: #354d65;
+  font-size: 1.12em;
+  line-height: 1.45;
+}
+
+.response-markdown p {
+  margin: 0 0 0.85em;
+}
+
+.response-markdown ul,
+.response-markdown ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.45em;
+}
+
+.response-markdown li + li {
+  margin-top: 0.3em;
+}
+
+.response-markdown a {
+  color: #526a84;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.response-markdown code {
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  color: #354d65;
+  background: #e8edf1;
+  font-size: 0.92em;
+}
+
+.response-markdown pre {
+  max-width: 100%;
+  margin: 0 0 0.9em;
+  padding: 11px 13px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #f0eee8;
+  white-space: pre;
+}
+
+.response-markdown pre code {
+  padding: 0;
+  color: #41474d;
+  background: transparent;
+}
+
+.response-markdown blockquote {
+  margin: 0 0 0.9em;
+  padding: 0.2em 0 0.2em 0.9em;
+  border-left: 3px solid #b9955d;
+  color: #737b83;
+}
+
+.response-markdown hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid #e5dfd4;
+}
+
+.markdown-table-wrap {
+  max-width: 100%;
+  margin-bottom: 0.9em;
+  overflow-x: auto;
+}
+
+.response-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  text-align: left;
+}
+
+.response-markdown th,
+.response-markdown td {
+  padding: 7px 9px;
+  border: 1px solid #e5dfd4;
+  vertical-align: top;
+}
+
+.response-markdown th {
+  color: #354d65;
+  background: #e8edf1;
+}
+
+.option-card:hover {
+  border-color: #9aabba;
+}
+
+.option-card.chosen {
+  border-color: #526a84;
+  background: #e7ebef;
+}
+
+.chosen .check-mark {
+  border-color: #526a84;
+  background: #526a84;
+}
+
+.topic-input-wrap.selected {
+  border-color: #526a84;
+  background: #f2f5f7;
+}
+
+.radio-mark,
+.chosen .radio-mark {
+  border-color: #526a84;
+}
+
+.chosen .radio-mark span {
+  background: #526a84;
+}
+
+.back-button {
+  color: #526a84;
+}
+
+.next-button {
+  color: #fffdf8;
+  background: #354d65;
+}
+
+.next-button:hover:not(:disabled) {
+  background: #263b50;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline-color: rgba(82, 106, 132, 0.38);
+}
+
+@media (max-width: 900px) {
+  .plan-page {
+    display: block;
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    padding: 22px 24px 28px;
+  }
+
+  .planner-layout {
+    display: grid;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  .question-card {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+  }
+
+  .question-content {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .response-card {
+    height: 360px;
+    min-height: 0;
+  }
+
+  .response-result {
+    max-height: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .plan-page {
+    padding: 18px 13px 24px;
+  }
+
+  .question-card,
+  .response-card {
+    padding: 18px 15px;
+  }
+
+  .question-content {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .response-card {
+    height: 330px;
+  }
+}
+
+.topic-card,
+.goal-card,
+.method-card {
+  min-height: 58px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.goal-options .goal-card,
+.method-options .method-card {
+  min-height: 62px;
+}
+
+.list-card,
+.time-card {
+  min-height: 52px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.topic-input-wrap {
+  height: 40px;
+  margin-bottom: 9px;
+}
+
+.topic-input-wrap:focus-within {
+  border-color: #354d65;
+  background: #e7ebef;
+}
+
+.topic-input-wrap input:focus,
+.topic-input-wrap input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.question-content .question-hint {
+  margin-bottom: 13px;
+}
+
+.optional-input {
+  margin-top: 8px;
+  padding: 0;
+}
+
+.optional-input .topic-input-wrap {
+  margin-bottom: 0;
+}
+
+.card-footer {
+  padding-top: 8px;
+}
+
+.back-button {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.next-button {
+  min-height: 36px;
+  padding: 8px 13px;
+}
+
+@media (max-height: 760px) and (min-width: 901px) {
+  .plan-page {
+    padding-top: 13px;
+    padding-bottom: 13px;
+  }
+
+  .plan-heading {
+    margin-bottom: 8px;
+  }
+
+  .plan-heading h1 {
+    margin-top: 3px;
+    font-size: 22px;
+  }
+
+  .plan-heading span {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+
+  .question-card,
+  .response-card {
+    padding: 15px 20px 12px;
+  }
+
+  .question-content {
+    padding-top: 8px;
+  }
+
+  .topic-card,
+  .goal-card,
+  .method-card {
+    min-height: 50px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .goal-options .goal-card,
+  .method-options .method-card {
+    min-height: 54px;
+  }
+
+  .list-card,
+  .time-card {
+    min-height: 46px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+
+  .question-content .question-hint {
+    margin-top: 5px;
+    margin-bottom: 9px;
+  }
+
+  .options-list,
+  .options-grid {
+    gap: 10px;
+  }
+
+  .card-footer {
+    margin-top: 5px;
+    padding-top: 6px;
+  }
+
+  .next-button {
+    min-height: 32px;
+    padding: 6px 11px;
   }
 }
 </style>
