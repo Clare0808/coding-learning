@@ -13,6 +13,11 @@ const routes = [
     name: "PlanPage",
     component: PlanPage,
   },
+  {
+    path: "/learning-map",
+    name: "LearningMapPage",
+    component: () => import("@/views/LearningMapPage.vue"),
+  },
 ];
 
 const router = createRouter({

@@ -209,6 +209,14 @@
           <h3>尚未建立 AI 回應</h3>
           <p>完成左側循序問題後，AI 的教材分析結果會顯示在這裡。</p>
         </div>
+
+        <router-link
+          v-if="agentResult && !isSubmitting"
+          class="map-link-button"
+          to="/learning-map"
+        >
+          查看學習地圖 <span aria-hidden="true">→</span>
+        </router-link>
       </aside>
     </section>
   </main>
@@ -216,16 +224,18 @@
 
 <script>
 import { computed, reactive, ref } from "vue";
+import { useStore } from "vuex";
 
 import questionsData from "@/assets/questionsData.json";
 
 export default {
   name: "PlanPage",
   setup() {
+    const store = useStore();
     const currentStep = ref(1);
     const isSubmitting = ref(false);
     const submitError = ref("");
-    const agentResult = ref("");
+    const agentResult = ref(store.state.learningPlan?.result || "");
     const questions = questionsData;
 
     const answers = reactive({
@@ -501,6 +511,11 @@ export default {
         if (!data.result) throw new Error("Agent 沒有回傳學習規劃結果。");
 
         agentResult.value = data.result;
+        store.commit("setLearningPlan", {
+          topic,
+          result: data.result,
+          updatedAt: new Date().toISOString(),
+        });
       } catch (error) {
         submitError.value = error.message || "無法連線到後端 Agent。";
       } finally {
@@ -520,6 +535,7 @@ export default {
 
       submitError.value = "";
       agentResult.value = "";
+      store.commit("setLearningPlan", null);
     };
 
     return {
@@ -2085,5 +2101,33 @@ input:focus-visible {
     min-height: 32px;
     padding: 6px 11px;
   }
+}
+
+.map-link-button {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 13px;
+  padding: 0 15px;
+  border-radius: 10px;
+  color: #fffdf8;
+  background: #354d65;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.map-link-button:hover {
+  transform: translateY(-1px);
+  background: #263b50;
+}
+
+.map-link-button:focus-visible {
+  outline: 3px solid rgba(82, 106, 132, 0.38);
+  outline-offset: 2px;
 }
 </style>

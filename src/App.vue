@@ -27,6 +27,19 @@
           </svg>
           <span>建立學習計畫</span>
         </router-link>
+        <router-link
+          class="nav-item"
+          to="/learning-map"
+          exact-active-class="active"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5" cy="6" r="2" />
+            <circle cx="19" cy="18" r="2" />
+            <circle cx="18" cy="6" r="2" />
+            <path d="M7 6h7a4 4 0 0 1 4 4v6M5 8v8a2 2 0 0 0 2 2h10" />
+          </svg>
+          <span>學習地圖</span>
+        </router-link>
       </nav>
     </aside>
 
