@@ -11,7 +11,13 @@
 
       <p class="nav-label">學習空間</p>
       <nav class="sidebar-nav" aria-label="主要導覽">
-        <router-link class="nav-item" to="/" exact-active-class="active">
+        <router-link
+          class="nav-item"
+          to="/"
+          exact-active-class="active"
+          aria-label="學習總覽"
+          title="學習總覽"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="4" y="4" width="6" height="6" rx="1.5" />
             <rect x="14" y="4" width="6" height="6" rx="1.5" />
@@ -20,7 +26,13 @@
           </svg>
           <span>學習總覽</span>
         </router-link>
-        <router-link class="nav-item" to="/plan" exact-active-class="active">
+        <router-link
+          class="nav-item"
+          to="/plan"
+          exact-active-class="active"
+          aria-label="建立學習計畫"
+          title="建立學習計畫"
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 5h12M8 12h12M8 19h12" />
             <path d="m3.5 5 .8.8L6 4m-2.5 8 .8.8L6 11m-2.5 8 .8.8L6 18" />
@@ -31,6 +43,8 @@
           class="nav-item"
           to="/learning-map"
           exact-active-class="active"
+          aria-label="學習地圖"
+          title="學習地圖"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="5" cy="6" r="2" />
@@ -40,14 +54,84 @@
           </svg>
           <span>學習地圖</span>
         </router-link>
+        <router-link
+          class="nav-item"
+          to="/achievements"
+          exact-active-class="active"
+          aria-label="成就系統"
+          title="成就系統"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+            <path
+              d="M8 6H5v2a4 4 0 0 0 4 4m7-6h3v2a4 4 0 0 1-4 4m-3 0v4m-4 4h8m-7-4h6v4H9z"
+            />
+          </svg>
+          <span>成就系統</span>
+        </router-link>
       </nav>
     </aside>
 
     <div class="app-content">
       <router-view />
     </div>
+
+    <Transition name="achievement-toast">
+      <aside
+        v-if="achievementNotice"
+        class="achievement-toast"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="toast-medal" aria-hidden="true">✦</span>
+        <div class="toast-copy">
+          <strong>成就解鎖！</strong>
+          <span>恭喜完成「{{ achievementNotice.title }}」教材！</span>
+        </div>
+        <button
+          class="toast-close"
+          type="button"
+          aria-label="關閉成就通知"
+          @click="dismissAchievementNotice"
+        >
+          ×
+        </button>
+      </aside>
+    </Transition>
   </div>
 </template>
+
+<script>
+import { computed, onBeforeUnmount, watch } from "vue";
+import { useStore } from "vuex";
+
+export default {
+  name: "App",
+  setup() {
+    const store = useStore();
+    const achievementNotice = computed(() => store.state.achievementNotice);
+    let dismissTimer = null;
+
+    const dismissAchievementNotice = () => {
+      if (dismissTimer) clearTimeout(dismissTimer);
+      store.commit("clearAchievementNotice");
+    };
+
+    watch(achievementNotice, (notice) => {
+      if (dismissTimer) clearTimeout(dismissTimer);
+      if (notice) {
+        dismissTimer = setTimeout(dismissAchievementNotice, 5000);
+      }
+    });
+
+    onBeforeUnmount(() => {
+      if (dismissTimer) clearTimeout(dismissTimer);
+    });
+
+    return { achievementNotice, dismissAchievementNotice };
+  },
+};
+</script>
 
 <style lang="scss">
 :root {
@@ -200,6 +284,72 @@ body {
   background: #f8f5ec;
 }
 
+.achievement-toast {
+  position: fixed;
+  z-index: 1000;
+  right: 36px;
+  bottom: 36px;
+  display: flex;
+  width: min(380px, calc(100vw - 32px));
+  align-items: center;
+  gap: 13px;
+  padding: 15px 15px 15px 17px;
+  border: 1px solid #e8d7b5;
+  border-radius: 15px;
+  color: #354d65;
+  background: #fffdf8;
+  box-shadow: 0 16px 44px rgba(27, 40, 53, 0.2);
+}
+
+.toast-medal {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  place-items: center;
+  border-radius: 12px;
+  color: #fffdf8;
+  background: #b9955d;
+  font-size: 19px;
+}
+
+.toast-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.toast-copy strong {
+  font-size: 13px;
+}
+.toast-copy span {
+  color: #737b83;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.toast-close {
+  align-self: flex-start;
+  margin-left: auto;
+  border: 0;
+  color: #929895;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.achievement-toast-enter-active,
+.achievement-toast-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.achievement-toast-enter-from,
+.achievement-toast-leave-to {
+  transform: translateY(10px);
+  opacity: 0;
+}
+
 @media (max-width: 760px) {
   #app {
     height: 100dvh;
@@ -254,10 +404,12 @@ body {
   }
 
   .nav-item {
+    width: 36px;
     min-height: 38px;
-    gap: 7px;
-    padding: 0 9px;
-    font-size: 11px;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    font-size: 0;
     white-space: nowrap;
   }
 
@@ -265,6 +417,11 @@ body {
     width: 16px;
     height: 16px;
     flex-basis: 16px;
+  }
+
+  .achievement-toast {
+    right: 12px;
+    bottom: 12px;
   }
 
   .app-content {
@@ -287,9 +444,7 @@ body {
   }
 
   .nav-item {
-    gap: 5px;
-    padding: 0 7px;
-    font-size: 10px;
+    width: 34px;
   }
 }
 </style>

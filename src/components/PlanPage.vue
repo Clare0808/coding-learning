@@ -201,7 +201,11 @@
           <h3>暫時無法取得回應</h3>
           <p>{{ submitError }}</p>
         </div>
-        <div v-else-if="agentResult" class="response-result">
+        <div
+          v-else-if="agentResult"
+          class="response-result"
+          @click="handleMaterialClick"
+        >
           <div class="response-markdown" v-html="agentMarkdownHtml"></div>
         </div>
         <div v-else class="response-empty">
@@ -436,6 +440,21 @@ export default {
 
     const agentMarkdownHtml = computed(() => renderMarkdown(agentResult.value));
 
+    const handleMaterialClick = (event) => {
+      const link = event.target.closest("a[href]");
+      if (!link || !event.currentTarget.contains(link)) return;
+
+      const href = link.href;
+      if (!/^https?:$/.test(new URL(href).protocol)) return;
+
+      store.commit("completeMaterial", {
+        id: href,
+        href,
+        title: link.textContent.trim() || href,
+        topic: store.state.learningPlan?.topic || "",
+      });
+    };
+
     const canContinue = computed(() => {
       if (currentStep.value === 1) {
         return answers.topicType === "custom"
@@ -544,6 +563,7 @@ export default {
       submitError,
       agentResult,
       agentMarkdownHtml,
+      handleMaterialClick,
       currentQuestion,
       answers,
       topics,
