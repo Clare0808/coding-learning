@@ -2,9 +2,7 @@
   <main class="achievements-page">
     <header class="achievements-heading">
       <div>
-        <p class="eyebrow">YOUR MILESTONES</p>
         <h1>成就系統</h1>
-        <p class="heading-copy">每一次打開教材，都是向目標前進的一步。</p>
       </div>
       <div class="progress-card" aria-live="polite">
         <span class="progress-medal" aria-hidden="true">✦</span>
@@ -19,9 +17,7 @@
       <div class="panel-heading">
         <div>
           <h2>教材探索紀錄</h2>
-          <p>點開 AI 推薦的教材連結，就會解鎖對應成就。</p>
         </div>
-        <span class="panel-icon" aria-hidden="true">🏅</span>
       </div>
 
       <div v-if="materials.length" class="material-list">
@@ -52,7 +48,7 @@
             :aria-label="`開啟教材：${material.title}`"
             @click="markMaterialComplete(material)"
           >
-            開啟教材 <span aria-hidden="true">↗</span>
+            開啟教材
           </a>
         </article>
       </div>
@@ -66,8 +62,6 @@
         >
       </div>
     </section>
-
-    <p class="achievement-note">已解鎖的成就會保存在這台裝置上。</p>
   </main>
 </template>
 

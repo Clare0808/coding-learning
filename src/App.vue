@@ -5,7 +5,6 @@
         <span class="brand-mark" aria-hidden="true">拾</span>
         <span class="brand-copy">
           <strong>學習拾光</strong>
-          <small>LEARN AT YOUR OWN PACE</small>
         </span>
       </router-link>
 

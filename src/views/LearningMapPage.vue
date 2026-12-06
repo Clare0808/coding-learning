@@ -2,19 +2,9 @@
   <main class="learning-map-page">
     <header class="map-heading">
       <div>
-        <p class="eyebrow">LEARNING PATH</p>
         <h1>學習地圖</h1>
-        <p class="map-subtitle">
-          {{
-            plan
-              ? `依照「${plan.topic}」的 AI 分析整理學習路徑`
-              : "把學習目標拆解成清楚的階段"
-          }}
-        </p>
       </div>
-      <router-link class="back-link" to="/plan"
-        >返回分析結果 <span aria-hidden="true">↗</span></router-link
-      >
+      <router-link class="back-link" to="/plan">返回分析結果</router-link>
     </header>
 
     <section v-if="!plan || !plan.result" class="empty-map-card">
@@ -28,10 +18,6 @@
 
     <section v-else class="map-panel" aria-label="AI 學習路徑流程圖">
       <div class="map-toolbar">
-        <div class="map-legend">
-          <span class="legend-dot"></span> AI 規劃路徑
-          <span class="legend-divider">·</span> {{ stages.length }} 個學習階段
-        </div>
         <div class="map-hint">拖曳節點或畫布移動・使用滾輪縮放</div>
         <button class="fit-button" type="button" @click="fitMap">
           置中地圖
@@ -45,41 +31,37 @@
           :fit-view-on-init="true"
           :nodes-connectable="false"
           :elements-selectable="false"
-          :min-zoom="0.3"
+          :min-zoom="0.1"
           :max-zoom="1.5"
           :default-edge-options="{ type: 'smoothstep', animated: false }"
           aria-label="學習地圖，可拖曳探索各階段"
         >
           <template #node-topic="{ data }">
             <div class="map-node topic-node">
-              <Handle type="source" :position="Position.Bottom" />
-              <span class="node-kicker">LEARNING GOAL</span>
+              <Handle type="source" :position="Position.Right" />
               <strong>{{ data.label }}</strong>
-              <small>你的學習起點</small>
             </div>
           </template>
           <template #node-stage="{ data }">
             <div class="map-node stage-node">
-              <Handle type="target" :position="Position.Top" />
-              <Handle type="source" :position="Position.Bottom" />
+              <Handle type="target" :position="Position.Left" />
+              <Handle type="source" :position="Position.Right" />
               <span class="stage-number">{{ data.number }}</span>
-              <div>
-                <span class="node-kicker">LEARNING STAGE</span
-                ><strong>{{ data.label }}</strong>
+              <div class="stage-copy">
+                <strong>{{ data.label }}</strong>
+                <small>{{ data.duration || data.summary }}</small>
               </div>
-              <small v-if="data.summary">{{ data.summary }}</small>
             </div>
           </template>
           <template #node-lesson="{ data }">
             <div class="map-node lesson-node">
-              <Handle type="target" :position="Position.Top" />
+              <Handle type="target" :position="Position.Left" />
               <span class="lesson-dot" aria-hidden="true">✓</span>
               <span>{{ data.label }}</span>
             </div>
           </template>
         </VueFlow>
       </div>
-      <p class="map-footnote">地圖內容取自 AI 分析結果；可拖曳節點調整版面。</p>
     </section>
   </main>
 </template>
@@ -93,9 +75,113 @@ import "@vue-flow/core/dist/style.css";
 import "@vue-flow/core/dist/theme-default.css";
 
 const stageHeading =
-  /(?:第\s*[\d一二三四五六七八九十]+\s*(?:階段|週|章|單元|模組)|(?:階段|phase|week|module|chapter)\s*\d+|階段|週次|模組|章節|單元)/i;
+  /(?:第\s*[\d一二三四五六七八九十]+\s*(?:階段|週|章|單元|模組)|(?:階段|phase|week|module|chapter|milestone)\s*\d+|階段|週次|模組|章節|單元)/i;
 const excludedHeading =
-  /(?:教材|資源|推薦|總結|結語|學習目標|前置知識|注意事項|預估時程|參考資料)/i;
+  /(?:教材|資源|推薦|總結|結語|學習目標|前置知識|注意事項|預估時程|參考資料|驗證標準|驗收標準|檢核標準|評量標準)/i;
+const nonLearningContent =
+  /^(?:驗證標準|驗收標準|檢核標準|檢查標準|評量標準|測試標準|完成標準|驗證方式|validation criteria|verification criteria|acceptance criteria|success criteria)(?:\s*[:：—-]\s*.*)?$/i;
+
+function extractDuration(value) {
+  const text = String(value || "");
+  const rangePattern =
+    /(\d+(?:\.\d+)?)\s*(?:~|～|至|到|-|–)\s*(\d+(?:\.\d+)?)\s*(小時|小时|時|hours?|hrs?|分鐘|分|週|周|星期|天|日)/gi;
+  const ranges = [];
+  let range = rangePattern.exec(text);
+
+  while (range) {
+    ranges.push(range);
+    range = rangePattern.exec(text);
+  }
+
+  const preferredRange =
+    ranges.find((item) => /小時|小时|時|hours?|hrs?/i.test(item[3])) ||
+    ranges[0];
+  if (preferredRange) {
+    return `${preferredRange[1]}~${preferredRange[2]} ${preferredRange[3]}`;
+  }
+
+  const singlePattern =
+    /(\d+(?:\.\d+)?)\s*(小時|小时|時|hours?|hrs?|分鐘|分|週|周|星期|天|日)/gi;
+  const durations = [];
+  let duration = singlePattern.exec(text);
+
+  while (duration) {
+    durations.push(duration);
+    duration = singlePattern.exec(text);
+  }
+
+  const preferredDuration =
+    durations.find((item) => /小時|小时|時|hours?|hrs?/i.test(item[2])) ||
+    durations[0];
+  return preferredDuration
+    ? `${preferredDuration[1]} ${preferredDuration[2]}`
+    : "";
+}
+
+function stripBracketedText(value) {
+  const bracketPatterns = [
+    /\([^()]*\)/g,
+    /（[^（）]*）/g,
+    /\[[^\]]*\]/g,
+    /［[^［］]*］/g,
+    /【[^【】]*】/g,
+  ];
+  let text = String(value || "");
+  let previousText = "";
+
+  while (text !== previousText) {
+    previousText = text;
+    bracketPatterns.forEach((pattern) => {
+      text = text.replace(pattern, "");
+    });
+  }
+
+  return text;
+}
+
+function cleanStageTitle(value) {
+  return stripBracketedText(value)
+    .replace(
+      /^(?:第\s*[\d一二三四五六七八九十]+\s*階段|階段\s*[\d一二三四五六七八九十]+|(?:phase|stage)\s*#?\s*\d+|(?:week|milestone)\s*#?\s*\d*)\s*[：:、.．—-]?\s*/i,
+      ""
+    )
+    .replace(
+      /[（(]\s*(?:week\s*\d+|第\s*[\d一二三四五六七八九十]+\s*週)\s*[）)]/gi,
+      ""
+    )
+    .replace(
+      /\s*[—–-]?\s*(?:(?:預計|預估|約需)\s*)?(?:耗時|所需時間|學習時間|時間|時長|estimated(?:\s+time|\s+duration)?)\s*[:：]?\s*.*$/i,
+      ""
+    )
+    .replace(
+      /[（(][^()（）]*(?:小時|小时|時|hours?|hrs?|分鐘|分|週|周|星期|天|日)[^()（）]*[）)]/gi,
+      ""
+    )
+    .replace(
+      /\s*[—–-]?\s*\d+(?:\.\d+)?\s*(?:(?:~|～|至|到|-|–)\s*\d+(?:\.\d+)?\s*)?(?:小時|小时|時|hours?|hrs?|分鐘|分|週|周|星期|天|日)\s*$/gi,
+      ""
+    )
+    .replace(/[（(]\s*[）)]/g, "")
+    .replace(/[：:、—–-]+\s*$/g, "")
+    .replace(/\b(?:week|milestone)\s*#?\s*\d*\b/gi, "")
+    .replace(/[（(]\s*[）)]/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[：:、,，.．—–-]+\s*/, "")
+    .trim();
+}
+
+function cleanNodeText(value) {
+  const text = stripBracketedText(value)
+    .replace(/\b(?:week|milestone)\s*#?\s*\d*\b/gi, "")
+    .replace(/[（(]\s*[）)]/g, "")
+    .replace(/\s+([：:、,，.．!?！？])/g, "$1")
+    .replace(/[：:、—–-]+\s*$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[：:、,，.．—–-]+\s*/, "")
+    .trim();
+
+  return nonLearningContent.test(text) ? "" : text;
+}
 
 function parseStages(markdown) {
   const sections = [];
@@ -133,14 +219,15 @@ function parseStages(markdown) {
 
   if (chosen.length) {
     return chosen.map((item) => ({
-      title: item.title
-        .replace(/^第\s*([\d一二三四五六七八九十]+)\s*/, "")
-        .replace(/^[：:、.\s]+/, ""),
-      items: item.items.slice(0, 6),
+      title: cleanStageTitle(item.title),
+      duration: extractDuration(item.title),
+      items: item.items.map(cleanNodeText).filter(Boolean).slice(0, 6),
     }));
   }
 
-  const uniqueItems = [...new Set(listItems)];
+  const uniqueItems = [
+    ...new Set(listItems.map(cleanNodeText).filter(Boolean)),
+  ];
   if (uniqueItems.length) {
     return uniqueItems.slice(0, 8).map((item, index) => ({
       title: `學習重點 ${index + 1}`,
@@ -152,10 +239,14 @@ function parseStages(markdown) {
     .split(/\r?\n/)
     .map((line) => line.replace(/^#{1,4}\s+/, "").trim())
     .filter((line) => line && !/^[-*_`>|]/.test(line) && !line.includes("|"));
-  return paragraphs.slice(0, 5).map((item, index) => ({
-    title: `學習階段 ${index + 1}`,
-    items: [item.replace(/\*\*/g, "")],
-  }));
+  return paragraphs
+    .map((item) => cleanNodeText(item.replace(/\*\*/g, "")))
+    .filter(Boolean)
+    .slice(0, 5)
+    .map((item, index) => ({
+      title: `學習階段 ${index + 1}`,
+      items: [item],
+    }));
 }
 
 export default {
@@ -176,16 +267,26 @@ export default {
         return;
       }
 
-      const gap = 275;
-      const firstX = 45;
-      const stageY = 205;
-      const lessonGap = 88;
-      const centerX = firstX + (Math.max(stages.value.length - 1, 0) * gap) / 2;
+      const branchGap = 110;
+      const stageY =
+        70 +
+        ((Math.max(...stages.value.map((stage) => stage.items.length), 1) - 1) *
+          branchGap) /
+          2;
+      let nextStageX = 315;
+      const stageLayouts = stages.value.map((stage) => {
+        const layout = {
+          x: nextStageX,
+          lessonX: stage.items.length ? nextStageX + 270 : null,
+        };
+        nextStageX += stage.items.length ? 570 : 300;
+        return layout;
+      });
       const nextNodes = [
         {
           id: "learning-goal",
           type: "topic",
-          position: { x: centerX + 6, y: 24 },
+          position: { x: 35, y: stageY },
           data: { label: plan.value.topic || "我的學習目標" },
         },
       ];
@@ -193,31 +294,43 @@ export default {
 
       stages.value.forEach((stage, index) => {
         const stageId = `stage-${index + 1}`;
-        const x = firstX + index * gap;
+        const layout = stageLayouts[index];
         nextNodes.push({
           id: stageId,
           type: "stage",
-          position: { x, y: stageY },
+          position: { x: layout.x, y: stageY },
           data: {
             number: String(index + 1).padStart(2, "0"),
             label: stage.title,
+            duration: stage.duration,
             summary: stage.items.length
               ? `${stage.items.length} 個學習重點`
               : "AI 建議階段",
           },
         });
-        nextEdges.push({
-          id: `goal-${stageId}`,
-          source: "learning-goal",
-          target: stageId,
-        });
+        const previousStage = stages.value[index - 1];
+        if (index === 0) {
+          nextEdges.push({
+            id: `goal-${stageId}`,
+            source: "learning-goal",
+            target: stageId,
+          });
+        } else if (!previousStage.items.length) {
+          nextEdges.push({
+            id: `stage-${index}-stage-${index + 1}`,
+            source: `stage-${index}`,
+            target: stageId,
+          });
+        }
 
         stage.items.forEach((item, lessonIndex) => {
           const lessonId = `${stageId}-lesson-${lessonIndex + 1}`;
+          const lessonY =
+            stageY + (lessonIndex - (stage.items.length - 1) / 2) * branchGap;
           nextNodes.push({
             id: lessonId,
             type: "lesson",
-            position: { x: x + 7, y: stageY + 125 + lessonIndex * lessonGap },
+            position: { x: layout.lessonX, y: lessonY },
             data: { label: item },
           });
           nextEdges.push({
@@ -225,6 +338,14 @@ export default {
             source: stageId,
             target: lessonId,
           });
+
+          if (index < stages.value.length - 1) {
+            nextEdges.push({
+              id: `${lessonId}-stage-${index + 2}`,
+              source: lessonId,
+              target: `stage-${index + 2}`,
+            });
+          }
         });
       });
 
@@ -464,9 +585,8 @@ export default {
   line-height: 1.45;
 }
 .stage-node small {
-  position: absolute;
-  right: 14px;
-  bottom: 7px;
+  display: block;
+  margin-top: 2px;
   color: #838d93;
   font-size: 8px;
 }
