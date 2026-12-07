@@ -1,10 +1,103 @@
 <template>
   <main class="page plan-page">
-    <header class="plan-heading">
-      <h1>規劃你的學習旅程</h1>
-    </header>
+    <button
+      class="plan-floating-action"
+      type="button"
+      :aria-label="isCreating ? '返回學習計劃' : '建立學習計劃'"
+      :title="isCreating ? '返回學習計劃' : '建立學習計劃'"
+      :disabled="isCreating && isSubmitting"
+      @click="isCreating ? cancelNewPlan() : startNewPlan()"
+    >
+      <i
+        class="fa-solid"
+        :class="isCreating ? 'fa-arrow-left' : 'fa-plus'"
+        aria-hidden="true"
+      ></i>
+    </button>
 
-    <section class="planner-layout" aria-label="建立個人學習計畫">
+    <section v-if="!isCreating" class="plans-workspace">
+      <aside class="plans-index" aria-label="目前建立的學習計劃">
+        <div class="plans-index-heading">
+          <h2>我的計劃</h2>
+          <span>{{ learningPlans.length }}</span>
+        </div>
+        <button
+          v-for="plan in learningPlans"
+          :key="planKey(plan)"
+          class="plan-index-item"
+          :class="{ selected: isSelectedPlan(plan) }"
+          type="button"
+          @click="selectPlan(plan)"
+        >
+          <span class="plan-index-icon" aria-hidden="true">
+            <i class="fa-solid fa-book-open"></i>
+          </span>
+          <span class="plan-index-copy">
+            <strong>{{ plan.topic || "未命名計劃" }}</strong>
+            <small>{{
+              formatPlanDate(plan.updatedAt || plan.created_at)
+            }}</small>
+          </span>
+        </button>
+      </aside>
+
+      <section class="plan-detail-panel" aria-live="polite">
+        <template v-if="selectedPlan">
+          <header class="selected-plan-heading">
+            <div>
+              <h2>{{ selectedPlan.topic || "學習計劃" }}</h2>
+              <small>{{
+                formatPlanDate(
+                  selectedPlan.updatedAt || selectedPlan.created_at
+                )
+              }}</small>
+            </div>
+            <div class="plan-detail-actions">
+              <router-link
+                class="map-link-button"
+                :to="{
+                  name: 'LearningMapPage',
+                  query: {
+                    planId: selectedPlan._id || selectedPlan.id || undefined,
+                  },
+                }"
+              >
+                查看學習地圖
+              </router-link>
+              <button
+                class="delete-plan-button"
+                type="button"
+                :disabled="isDeletingPlan"
+                @click="requestDeletePlan(selectedPlan)"
+              >
+                {{ isDeletingPlan ? "刪除中" : "刪除計劃" }}
+              </button>
+            </div>
+          </header>
+          <p v-if="deleteError" class="delete-plan-error" role="alert">
+            {{ deleteError }}
+          </p>
+          <div
+            class="selected-plan-result"
+            @click="
+              handleMaterialClick(
+                $event,
+                selectedPlan.topic,
+                selectedPlan._id || selectedPlan.id
+              )
+            "
+          >
+            <div class="response-markdown" v-html="selectedPlanHtml"></div>
+          </div>
+        </template>
+        <div v-else class="empty-plan-detail">
+          <i class="fa-solid fa-bars-staggered"></i>
+          <h2>先建立一份學習計畫</h2>
+        </div>
+      </section>
+    </section>
+
+    <section v-else class="planner-layout" aria-label="建立個人學習計畫">
       <section
         class="question-card"
         aria-live="polite"
@@ -178,7 +271,6 @@
 
       <aside class="response-card" aria-live="polite" :aria-busy="isSubmitting">
         <div class="response-heading">
-          <span class="response-icon" aria-hidden="true">✦</span>
           <div>
             <h2>AI 分析結果</h2>
           </div>
@@ -190,7 +282,6 @@
         <div v-if="isSubmitting" class="response-empty">
           <span class="empty-symbol loading-spinner" aria-hidden="true"></span>
           <h3>正在整理你的學習規劃</h3>
-          <p>AI 正依照回答分析學習方向與合適教材。</p>
         </div>
         <div
           v-else-if="submitError"
@@ -209,9 +300,10 @@
           <div class="response-markdown" v-html="agentMarkdownHtml"></div>
         </div>
         <div v-else class="response-empty">
-          <span class="empty-symbol" aria-hidden="true">⌁</span>
+          <span class="empty-symbol" aria-hidden="true">
+            <i class="fa-solid fa-feather"></i>
+          </span>
           <h3>尚未建立 AI 回應</h3>
-          <p>完成左側循序問題後，AI 的教材分析結果會顯示在這裡。</p>
         </div>
 
         <router-link
@@ -219,10 +311,23 @@
           class="map-link-button"
           to="/learning-map"
         >
-          查看學習地圖 <span aria-hidden="true">→</span>
+          查看學習地圖
         </router-link>
       </aside>
     </section>
+
+    <ConfirmDialog
+      :visible="Boolean(deleteConfirmPlan)"
+      title="刪除這份學習計劃？"
+      message="刪除後，對應的學習地圖與只屬於此計劃的成就也會移除。若教材同時屬於其他計劃，該成就會保留。此動作無法復原。"
+      confirm-text="刪除計劃"
+      cancel-text="保留計劃"
+      :danger="true"
+      :loading="isDeletingPlan"
+      loading-text="正在刪除…"
+      @cancel="cancelDeletePlan"
+      @confirm="confirmDeletePlan"
+    />
   </main>
 </template>
 
@@ -231,15 +336,25 @@ import { computed, reactive, ref } from "vue";
 import { useStore } from "vuex";
 
 import questionsData from "@/assets/questionsData.json";
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
 
 export default {
   name: "PlanPage",
+  components: { ConfirmDialog },
   setup() {
     const store = useStore();
+    const learningPlans = computed(() => store.state.learningPlans);
+    const selectedPlan = ref(
+      store.state.learningPlan || store.state.learningPlans[0] || null
+    );
+    const isCreating = ref(false);
     const currentStep = ref(1);
     const isSubmitting = ref(false);
     const submitError = ref("");
-    const agentResult = ref(store.state.learningPlan?.result || "");
+    const deleteError = ref("");
+    const isDeletingPlan = ref(false);
+    const deleteConfirmPlan = ref(null);
+    const agentResult = ref("");
     const questions = questionsData;
 
     const answers = reactive({
@@ -439,20 +554,103 @@ export default {
     };
 
     const agentMarkdownHtml = computed(() => renderMarkdown(agentResult.value));
+    const selectedPlanHtml = computed(() =>
+      renderMarkdown(selectedPlan.value?.result || "")
+    );
 
-    const handleMaterialClick = (event) => {
+    const planKey = (plan) =>
+      String(
+        plan._id ||
+          plan.id ||
+          `${plan.topic || "plan"}-${plan.updatedAt || plan.created_at || ""}`
+      );
+    const isSelectedPlan = (plan) =>
+      selectedPlan.value && planKey(plan) === planKey(selectedPlan.value);
+    const selectPlan = (plan) => {
+      selectedPlan.value = plan;
+    };
+    const formatPlanDate = (value) => {
+      if (!value) return "日期未提供";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? "日期未提供"
+        : date.toLocaleDateString("zh-TW");
+    };
+
+    const startNewPlan = () => {
+      currentStep.value = 1;
+      submitError.value = "";
+      agentResult.value = "";
+      answers.topicType = "";
+      answers.customTopic = "";
+      answers.experience = "";
+      answers.goals = [];
+      answers.customGoal = "";
+      answers.methods = [];
+      answers.hours = "";
+      isCreating.value = true;
+    };
+
+    const cancelNewPlan = () => {
+      if (isSubmitting.value) return;
+      isCreating.value = false;
+      submitError.value = "";
+    };
+
+    const requestDeletePlan = (plan) => {
+      if (isDeletingPlan.value || !plan) return;
+      deleteError.value = "";
+      deleteConfirmPlan.value = plan;
+    };
+
+    const cancelDeletePlan = () => {
+      if (!isDeletingPlan.value) deleteConfirmPlan.value = null;
+    };
+
+    const confirmDeletePlan = async () => {
+      const plan = deleteConfirmPlan.value;
+      if (isDeletingPlan.value || !plan) return;
+
+      isDeletingPlan.value = true;
+      deleteError.value = "";
+      try {
+        const deleted = await store.dispatch("deleteLearningPlan", plan);
+        if (!deleted) {
+          deleteError.value =
+            store.state.syncError || "刪除計劃失敗，請稍後再試。";
+          deleteConfirmPlan.value = null;
+          return;
+        }
+        deleteConfirmPlan.value = null;
+        selectedPlan.value = store.state.learningPlans[0] || null;
+      } finally {
+        isDeletingPlan.value = false;
+      }
+    };
+
+    const handleMaterialClick = (
+      event,
+      topic = selectedPlan.value?.topic || "",
+      planId = selectedPlan.value?._id || selectedPlan.value?.id || ""
+    ) => {
       const link = event.target.closest("a[href]");
       if (!link || !event.currentTarget.contains(link)) return;
 
       const href = link.href;
       if (!/^https?:$/.test(new URL(href).protocol)) return;
 
-      store.commit("completeMaterial", {
+      const material = {
         id: href,
         href,
         title: link.textContent.trim() || href,
-        topic: store.state.learningPlan?.topic || "",
-      });
+        topic,
+        planId,
+      };
+      const alreadyCompleted = store.state.achievements.some(
+        (item) => item.id === material.id
+      );
+      store.commit("completeMaterial", material);
+      if (!alreadyCompleted) store.dispatch("saveAchievement", material);
     };
 
     const canContinue = computed(() => {
@@ -511,7 +709,7 @@ export default {
         `學習目標：${selectedGoals.join("、")}`,
         `偏好的學習方式：${selectedMethods.join("、")}`,
         `每週可投入時間：${labelFor(weeklyHours, answers.hours)}`,
-        "請依照以上需求分析適合的技術模組，並搜尋推薦教材，整理成階段式學習路線。",
+        "請依照以上需求分析適合的技術模組，並搜尋推薦教材，整理成階段式學習路線。地圖節點標題只寫學習主題與耗時，不要加階段序號、Week、Phase 或 Milestone。",
       ].join("\n");
 
       try {
@@ -530,10 +728,23 @@ export default {
         if (!data.result) throw new Error("Agent 沒有回傳學習規劃結果。");
 
         agentResult.value = data.result;
-        store.commit("setLearningPlan", {
+        const plan = {
+          id: `local-${Date.now()}`,
           topic,
           result: data.result,
           updatedAt: new Date().toISOString(),
+        };
+        selectedPlan.value = plan;
+        const savedPlan = await store.dispatch("saveLearningPlan", plan);
+        if (savedPlan) {
+          selectedPlan.value = savedPlan;
+        } else {
+          store.commit("setLearningPlan", plan);
+        }
+        isCreating.value = false;
+        store.commit("showToast", {
+          title: "學習計劃建立成功",
+          message: "AI 分析結果已加入你的計劃清單。",
         });
       } catch (error) {
         submitError.value = error.message || "無法連線到後端 Agent。";
@@ -554,15 +765,30 @@ export default {
 
       submitError.value = "";
       agentResult.value = "";
-      store.commit("setLearningPlan", null);
     };
 
     return {
+      learningPlans,
+      selectedPlan,
+      selectedPlanHtml,
+      isCreating,
       currentStep,
       isSubmitting,
       submitError,
+      deleteError,
+      isDeletingPlan,
+      deleteConfirmPlan,
       agentResult,
       agentMarkdownHtml,
+      planKey,
+      isSelectedPlan,
+      selectPlan,
+      formatPlanDate,
+      startNewPlan,
+      cancelNewPlan,
+      requestDeletePlan,
+      cancelDeletePlan,
+      confirmDeletePlan,
       handleMaterialClick,
       currentQuestion,
       answers,
@@ -587,7 +813,7 @@ export default {
   position: relative;
   min-height: calc(100vh - 98px);
   overflow: hidden;
-  padding: 0 7.3vw 30px;
+  padding: 20px;
   color: #272b32;
   text-align: left;
   background: #f6f1e6;
@@ -1466,14 +1692,14 @@ input:focus-visible {
 }
 
 .plan-page {
-  padding-top: 30px;
+  padding-top: 20px;
   background: #f6f1e6;
 }
 
 .plan-heading {
   max-width: 1200px;
-  margin: 0 auto 18px;
   text-align: left;
+  margin-bottom: 15px;
 }
 
 .plan-heading p {
@@ -1485,11 +1711,12 @@ input:focus-visible {
 }
 
 .plan-heading h1 {
-  margin: 6px 0 0;
+  margin: 0;
   color: #272b32;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 750;
   letter-spacing: -0.03em;
+  line-height: 1.35;
 }
 
 .plan-heading span {
@@ -1606,9 +1833,8 @@ input:focus-visible {
   height: 52px;
   place-items: center;
   border-radius: 16px;
-  color: #526a84;
-  background: #e8edf1;
-  font-size: 24px;
+  color: #272b32;
+  font-size: 36px;
 }
 
 .loading-spinner {
@@ -1641,7 +1867,7 @@ input:focus-visible {
 .response-empty h3 {
   margin: 15px 0 0;
   color: #272b32;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .response-empty p {
@@ -1717,7 +1943,7 @@ input:focus-visible {
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  padding: 21px 28px 24px;
+  padding: 20px;
 }
 
 .plan-heading {
@@ -1938,7 +2164,7 @@ input:focus-visible {
     height: auto;
     min-height: 100%;
     overflow: visible;
-    padding: 22px 24px 28px;
+    padding: 20px;
   }
 
   .planner-layout {
@@ -2054,11 +2280,6 @@ input:focus-visible {
 }
 
 @media (max-height: 760px) and (min-width: 901px) {
-  .plan-page {
-    padding-top: 13px;
-    padding-bottom: 13px;
-  }
-
   .plan-heading {
     margin-bottom: 8px;
   }
@@ -2149,5 +2370,453 @@ input:focus-visible {
 .map-link-button:focus-visible {
   outline: 3px solid rgba(82, 106, 132, 0.38);
   outline-offset: 2px;
+}
+
+.plan-page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.plan-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 15px;
+}
+
+.plan-heading > div {
+  align-self: flex-start;
+}
+
+.plan-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.35;
+}
+
+.plan-floating-action {
+  position: fixed;
+  z-index: 1000;
+  right: 28px;
+  bottom: 24px;
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #fffdf8;
+  background: #354d65;
+  box-shadow: 0 8px 22px rgba(38, 59, 80, 0.24);
+  font-size: 20px;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.plan-floating-action:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #263b50;
+  box-shadow: 0 11px 26px rgba(38, 59, 80, 0.3);
+}
+
+.plan-floating-action:focus-visible {
+  outline: 3px solid rgba(82, 106, 132, 0.4);
+  outline-offset: 3px;
+}
+
+.plan-floating-action:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.plan-heading p {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.create-plan-button,
+.cancel-plan-button {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 11px;
+  color: #fffdf8;
+  background: #354d65;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.create-plan-button:hover,
+.cancel-plan-button:hover:not(:disabled) {
+  background: #263b50;
+}
+
+.create-plan-button > span {
+  font-family: Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.cancel-plan-button {
+  border: 1px solid #d8e0e5;
+  color: #526a84;
+  background: #fffdf8;
+}
+
+.cancel-plan-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.plans-workspace {
+  display: grid;
+  width: 100%;
+  max-width: 1200px;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(220px, 0.32fr) minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 auto;
+}
+
+.plans-index,
+.plan-detail-panel {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #e5dfd4;
+  border-radius: 16px;
+  background: #fffdf8;
+  box-shadow: 0 12px 34px rgba(47, 50, 53, 0.06);
+}
+
+.plans-index {
+  overflow: auto;
+  padding: 15px 12px;
+}
+
+.plans-index-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5px 12px;
+  border-bottom: 1px solid #eee9df;
+}
+
+.plans-index-heading h2 {
+  margin: 0;
+  color: #354d65;
+  font-size: 13px;
+}
+
+.plans-index-heading > span {
+  display: grid;
+  min-width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 8px;
+  color: #526a84;
+  background: #e8edf1;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.plan-index-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+  padding: 10px 8px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: #555d63;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plan-index-item:hover,
+.plan-index-item.selected {
+  border-color: #d8e0e5;
+  color: #354d65;
+  background: #edf1f3;
+}
+
+.plan-index-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 10px;
+  color: #526a84;
+  background: #e8edf1;
+  font-size: 12px;
+}
+
+.plan-index-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.plan-index-copy strong,
+.plan-index-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-index-copy strong {
+  font-size: 11px;
+}
+
+.plan-index-copy small {
+  color: #929895;
+  font-size: 9px;
+}
+
+.plan-index-chevron {
+  color: #a0a49f;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.empty-plan-list,
+.empty-plan-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #737b83;
+  text-align: center;
+}
+
+.empty-plan-list {
+  min-height: 190px;
+  padding: 18px 9px;
+}
+
+.empty-plan-list i,
+.empty-plan-detail > i {
+  font-size: 36px;
+  color: #272b32;
+}
+
+.empty-plan-list p {
+  margin: 9px 0 4px;
+  color: #354d65;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.empty-plan-list small {
+  font-size: 9px;
+}
+
+.plan-detail-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 20px 23px;
+}
+
+.selected-plan-heading {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #eee9df;
+}
+
+.selected-plan-heading h2 {
+  margin: 2px 0 3px;
+  color: #354d65;
+  font-size: 17px;
+}
+
+.selected-plan-heading small {
+  color: #929895;
+  font-size: 9px;
+}
+
+.plan-detail-eyebrow {
+  margin: 0;
+  color: #b9955d;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.selected-plan-heading .map-link-button {
+  min-height: 36px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.plan-detail-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.delete-plan-button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #ead4cf;
+  border-radius: 10px;
+  color: #995c52;
+  background: #fff8f6;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.delete-plan-button:hover:not(:disabled) {
+  color: #fffdf8;
+  background: #995c52;
+}
+
+.delete-plan-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.delete-plan-error {
+  flex: 0 0 auto;
+  margin: 10px 0 0;
+  color: #995c52;
+  font-size: 10px;
+}
+
+.selected-plan-result {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 15px 3px 5px;
+}
+
+.selected-plan-result :deep(.response-markdown) {
+  color: #555d63;
+}
+
+.empty-plan-detail {
+  min-height: 0;
+  flex: 1;
+  padding: 25px;
+}
+
+.empty-plan-detail h2 {
+  margin: 15px 0 0;
+  color: #354d65;
+  font-size: 16px;
+}
+
+.empty-plan-detail p {
+  margin: 6px 0 15px;
+  font-size: 10px;
+}
+
+.empty-plan-detail .create-plan-button {
+  margin-top: 20px;
+}
+
+@media (max-width: 760px) {
+  .plan-page {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+    padding: 18px 14px 28px;
+  }
+
+  .plan-heading h1 {
+    font-size: 21px;
+  }
+
+  .plan-floating-action {
+    right: 14px;
+    bottom: 16px;
+    width: 52px;
+    height: 52px;
+  }
+
+  .plan-heading p {
+    max-width: 235px;
+    font-size: 9px;
+    line-height: 1.5;
+  }
+
+  .create-plan-button,
+  .cancel-plan-button {
+    min-height: 38px;
+    gap: 5px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+
+  .plans-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(360px, 1fr);
+    gap: 11px;
+    overflow: visible;
+  }
+
+  .plans-index {
+    max-height: 230px;
+    padding: 11px 9px;
+  }
+
+  .plan-detail-panel {
+    min-height: 360px;
+    padding: 15px 13px;
+  }
+
+  .selected-plan-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .plan-detail-actions {
+    width: 100%;
+  }
+
+  .plan-detail-actions .map-link-button {
+    flex: 1;
+  }
+
+  .selected-plan-heading h2 {
+    font-size: 15px;
+  }
+
+  .planner-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .question-card,
+  .response-card {
+    min-height: auto;
+  }
 }
 </style>

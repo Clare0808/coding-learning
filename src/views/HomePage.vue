@@ -1,28 +1,60 @@
 <template>
   <main class="home-page">
     <header class="welcome-banner">
-      <div>
-        <p class="eyebrow"><span>✳</span> 歡迎來到學習拾光</p>
-        <h1>每一小步，都讓想學的事更靠近。</h1>
-        <p class="welcome-copy">從自己的節奏開始，慢慢累積學習成果。</p>
+      <div class="welcome-content">
+        <p class="eyebrow">歡迎來到學習拾光</p>
+        <h1>
+          {{
+            authUser
+              ? `歡迎回來，${authUser.name || "學習者"}`
+              : "每一小步，都讓想學的事更靠近。"
+          }}
+        </h1>
       </div>
       <div class="banner-orbit" aria-hidden="true"><span></span></div>
     </header>
 
-    <section class="home-panels" aria-label="學習概況">
+    <section class="home-panels" aria-label="個人學習資料">
       <article class="dashboard-panel">
         <div class="panel-heading">
           <span class="panel-icon progress-icon" aria-hidden="true">◷</span>
           <div>
-            <h2>目前進度</h2>
-            <p>你的學習計畫進展</p>
+            <h2>我的課程</h2>
           </div>
-          <span class="status-pill">未建立</span>
+          <span class="status-pill">{{
+            authUser ? `${courses.length} 門` : "未登入"
+          }}</span>
         </div>
-        <div class="empty-state">
+
+        <div v-if="!authUser || !courses.length" class="empty-state">
           <span class="empty-symbol" aria-hidden="true">⌁</span>
-          <h3>尚無學習進度</h3>
-          <p>建立學習計畫後，進度會顯示在這裡。</p>
+          <h3>{{ authUser ? "目前沒有課程資料" : "登入後查看你的課程" }}</h3>
+        </div>
+        <div v-else class="data-list">
+          <article
+            v-for="(course, index) in courses"
+            :key="course._id || course.id || index"
+            class="data-row"
+          >
+            <span class="row-marker" aria-hidden="true">{{
+              String(index + 1).padStart(2, "0")
+            }}</span>
+            <div>
+              <strong>{{
+                course.title ||
+                course.name ||
+                course.courseName ||
+                course.topic ||
+                "未命名課程"
+              }}</strong>
+              <small>{{
+                course.status ||
+                course.description ||
+                course.progressLabel ||
+                "已同步課程資料"
+              }}</small>
+            </div>
+          </article>
         </div>
       </article>
 
@@ -30,24 +62,115 @@
         <div class="panel-heading">
           <span class="panel-icon materials-icon" aria-hidden="true">▤</span>
           <div>
-            <h2>已規劃教材</h2>
-            <p>依照你的學習目標整理</p>
+            <h2>學習記錄</h2>
           </div>
-          <span class="status-pill">未建立</span>
+          <span class="status-pill">{{
+            authUser ? `${records.length + achievements.length} 筆` : "未登入"
+          }}</span>
         </div>
-        <div class="empty-state">
+
+        <div v-if="!authUser" class="empty-state">
           <span class="empty-symbol" aria-hidden="true">✧</span>
-          <h3>尚未規劃教材</h3>
-          <p>完成學習需求問答後，教材規劃會顯示在這裡。</p>
+          <h3>登入後載入個人記錄</h3>
         </div>
+        <template v-else>
+          <div class="record-summary">
+            <div>
+              <strong>{{ learningPlans.length }}</strong
+              ><span>學習計畫</span>
+            </div>
+            <div>
+              <strong>{{ achievements.length }}</strong
+              ><span>教材成就</span>
+            </div>
+            <div>
+              <strong>{{ records.length }}</strong
+              ><span>其他記錄</span>
+            </div>
+          </div>
+          <div v-if="recentRecords.length" class="data-list recent-records">
+            <article
+              v-for="(record, index) in recentRecords"
+              :key="record._id || record.id || index"
+              class="record-row"
+            >
+              <span class="record-dot" aria-hidden="true"></span>
+              <div>
+                <strong>{{
+                  record.title ||
+                  record.name ||
+                  record.topic ||
+                  record.type ||
+                  "學習記錄"
+                }}</strong>
+                <small>{{
+                  formatDate(
+                    record.completedAt ||
+                      record.updatedAt ||
+                      record.created_at ||
+                      record.createdAt
+                  )
+                }}</small>
+              </div>
+            </article>
+          </div>
+          <p v-else class="no-records">目前尚無學習記錄。</p>
+        </template>
       </article>
     </section>
+    <p v-if="authUser && syncError" class="sync-warning" role="status">
+      {{ syncError }}
+    </p>
   </main>
 </template>
 
 <script>
+import { computed } from "vue";
+import { useStore } from "vuex";
+
 export default {
   name: "HomePage",
+  setup() {
+    const store = useStore();
+    const authUser = computed(() => store.state.auth.user);
+    const courses = computed(() => store.state.courses);
+    const records = computed(() => store.state.records);
+    const learningPlans = computed(() => store.state.learningPlans);
+    const achievements = computed(() => store.state.achievements);
+    const syncError = computed(() => store.state.syncError);
+    const recentRecords = computed(() =>
+      [...achievements.value, ...records.value]
+        .sort((a, b) => {
+          const aDate = new Date(
+            a.completedAt || a.updatedAt || a.created_at || 0
+          );
+          const bDate = new Date(
+            b.completedAt || b.updatedAt || b.created_at || 0
+          );
+          return bDate - aDate;
+        })
+        .slice(0, 4)
+    );
+
+    const formatDate = (value) => {
+      if (!value) return "";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? ""
+        : date.toLocaleDateString("zh-TW");
+    };
+
+    return {
+      authUser,
+      courses,
+      records,
+      learningPlans,
+      achievements,
+      syncError,
+      recentRecords,
+      formatDate,
+    };
+  },
 };
 </script>
 
@@ -251,6 +374,114 @@ $gold: #b9955d;
   line-height: 1.7;
 }
 
+.data-list {
+  display: grid;
+  gap: 8px;
+  max-height: 230px;
+  margin-top: 18px;
+  overflow: auto;
+  border-top: 1px solid #eee9df;
+  padding-top: 13px;
+}
+
+.data-row,
+.record-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+}
+
+.row-marker {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  place-items: center;
+  border-radius: 9px;
+  color: $accent;
+  background: #e8edf1;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.data-row div,
+.record-row div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.data-row strong,
+.record-row strong {
+  overflow: hidden;
+  color: $accent-dark;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.data-row small,
+.record-row small {
+  overflow: hidden;
+  color: #929895;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+  padding: 12px 0;
+  border-top: 1px solid #eee9df;
+  border-bottom: 1px solid #eee9df;
+}
+
+.record-summary div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.record-summary strong {
+  color: $accent-dark;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.record-summary span {
+  color: #929895;
+  font-size: 9px;
+}
+.recent-records {
+  max-height: 130px;
+  margin-top: 8px;
+  padding-top: 5px;
+  border-top: 0;
+}
+.record-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: $gold;
+}
+.no-records {
+  margin: 14px 0 0;
+  color: $muted;
+  font-size: 10px;
+  text-align: center;
+}
+
+.sync-warning {
+  max-width: 1250px;
+  margin: 12px auto 0;
+  color: #9a5c4f;
+  font-size: 10px;
+}
+
 @media (max-width: 700px) {
   .home-page {
     padding: 18px 14px 30px;
@@ -258,6 +489,9 @@ $gold: #b9955d;
 
   .welcome-banner {
     min-height: 145px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 13px;
     padding: 21px 18px;
   }
 

@@ -1,75 +1,110 @@
 <template>
-  <main class="achievements-page">
-    <header class="achievements-heading">
-      <div>
-        <h1>成就系統</h1>
-      </div>
-      <div class="progress-card" aria-live="polite">
-        <span class="progress-medal" aria-hidden="true">✦</span>
-        <div>
-          <strong>{{ completedCount }} / {{ materials.length }}</strong>
-          <span>教材已完成</span>
-        </div>
-      </div>
-    </header>
+  <main class="achievements-page" :class="{ 'empty-state': !plans.length }">
+    <section v-if="!plans.length" class="empty-map-card">
+      <i class="fa-solid fa-trophy"></i>
+      <h2>先建立一份學習計畫</h2>
+    </section>
 
-    <section class="achievement-panel" aria-label="教材成就進度">
-      <div class="panel-heading">
-        <div>
-          <h2>教材探索紀錄</h2>
-        </div>
-      </div>
-
-      <div v-if="materials.length" class="material-list">
-        <article
-          v-for="material in materials"
-          :key="material.id"
-          class="material-item"
-          :class="{ completed: material.completed }"
-        >
-          <span class="status-icon" aria-hidden="true">
-            {{ material.completed ? "✓" : "○" }}
-          </span>
-          <div class="material-copy">
-            <strong>{{ material.title }}</strong>
-            <span v-if="material.topic">{{ material.topic }}</span>
-            <span v-else>{{
-              material.completed ? "已完成探索" : "等待開啟"
-            }}</span>
-          </div>
-          <span class="status-badge" :class="{ done: material.completed }">
-            {{ material.completed ? "已完成" : "未完成" }}
-          </span>
-          <a
-            class="open-material"
-            :href="material.href"
-            target="_blank"
-            rel="noopener noreferrer"
-            :aria-label="`開啟教材：${material.title}`"
-            @click="markMaterialComplete(material)"
+    <section v-else class="achievement-panel" aria-label="教材成就進度">
+      <div class="achievement-workspace">
+        <nav class="achievement-plan-list" aria-label="學習計劃項目">
+          <h3>我的學習計劃</h3>
+          <button
+            v-for="plan in plans"
+            :key="planKey(plan)"
+            class="achievement-plan-item"
+            :class="{ selected: selectedPlan?.planKey === planKey(plan) }"
+            type="button"
+            @click="selectPlan(plan)"
           >
-            開啟教材
-          </a>
-        </article>
-      </div>
+            <span class="plan-item-icon" aria-hidden="true">
+              <i class="fa-solid fa-book-open"></i>
+            </span>
+            <span class="plan-item-copy">
+              <strong>{{ plan.topic || "未命名計劃" }}</strong>
+              <small
+                >{{ achievementProgress(plan).completed }} /
+                {{ achievementProgress(plan).total }} 項完成</small
+              >
+            </span>
+          </button>
+        </nav>
 
-      <div v-else class="empty-achievements">
-        <span aria-hidden="true">✧</span>
-        <h3>還沒有教材成就</h3>
-        <p>先建立學習計畫取得 AI 推薦教材，再點開連結解鎖第一個成就。</p>
-        <router-link to="/plan"
-          >前往建立學習計畫 <span aria-hidden="true">→</span></router-link
-        >
+        <div class="achievement-content">
+          <nav
+            v-if="materials.length"
+            class="achievement-material-list"
+            aria-label="此計劃的教材成就"
+          >
+            <button
+              v-for="material in materials"
+              :key="material.id"
+              class="achievement-material-item"
+              :class="{
+                completed: material.completed,
+                selected: selectedMaterial?.id === material.id,
+              }"
+              type="button"
+              @click="selectMaterial(material)"
+            >
+              <span class="status-icon" aria-hidden="true">
+                {{ material.completed ? "✓" : "○" }}
+              </span>
+              <span class="material-copy">
+                <strong>{{ material.title }}</strong>
+                <small>{{ material.topic || "未分類教材" }}</small>
+              </span>
+              <span class="status-badge" :class="{ done: material.completed }">
+                {{ material.completed ? "已完成" : "未完成" }}
+              </span>
+            </button>
+          </nav>
+
+          <article v-if="selectedMaterial" class="achievement-detail">
+            <div
+              class="detail-status"
+              :class="{ completed: selectedMaterial.completed }"
+            >
+              <span aria-hidden="true">{{
+                selectedMaterial.completed ? "✓" : "○"
+              }}</span>
+              {{ selectedMaterial.completed ? "已完成" : "待探索" }}
+            </div>
+            <h3>{{ selectedMaterial.title }}</h3>
+            <p class="detail-topic">
+              {{ selectedMaterial.topic || "未分類教材" }}
+            </p>
+            <p class="detail-description">
+              {{
+                selectedMaterial.completedAt
+                  ? `完成時間：${formatDate(selectedMaterial.completedAt)}`
+                  : "開啟教材連結後，系統會記錄這項成就。"
+              }}
+            </p>
+            <a
+              class="open-material"
+              :href="selectedMaterial.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click="markMaterialComplete(selectedMaterial)"
+            >
+              開啟教材
+            </a>
+          </article>
+          <div v-else class="empty-plan-achievements">
+            <h3>這份計劃還沒有教材成就</h3>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 </template>
 
 <script>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useStore } from "vuex";
 
-function extractMaterials(markdown, topic) {
+function extractMaterials(markdown, topic, planId) {
   const links = [];
   const seen = new Set();
   const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
@@ -89,6 +124,7 @@ function extractMaterials(markdown, topic) {
         href,
         title: match[1].replace(/\*\*/g, "").trim() || href,
         topic: topic || "",
+        planId,
       });
     }
     match = pattern.exec(String(markdown || ""));
@@ -101,58 +137,142 @@ export default {
   name: "AchievementsPage",
   setup() {
     const store = useStore();
-    const plan = computed(() => store.state.learningPlan);
+    const plans = computed(() => store.state.learningPlans);
     const achievements = computed(() => store.state.achievements);
-    const materials = computed(() => {
+    const planKey = (plan) =>
+      String(
+        plan._id ||
+          plan.id ||
+          `${plan.topic || "plan"}-${plan.updatedAt || plan.created_at || ""}`
+      );
+    const selectedPlanId = ref(
+      plans.value.length ? planKey(plans.value[0]) : ""
+    );
+    const selectedPlan = computed(
+      () =>
+        plans.value.find((plan) => planKey(plan) === selectedPlanId.value) ||
+        plans.value[0]
+    );
+    const materialsForPlan = (plan) => {
+      if (!plan) return [];
+
+      const planId = planKey(plan);
       const completedById = new Map(
         achievements.value.map((item) => [item.id, item])
       );
       const currentMaterials = extractMaterials(
-        plan.value?.result,
-        plan.value?.topic
+        plan.result,
+        plan.topic,
+        planId
       ).map((material) => {
         const completed = completedById.get(material.id);
         return completed
-          ? { ...material, ...completed, completed: true }
+          ? { ...material, ...completed, planId, completed: true }
           : { ...material, completed: false };
       });
       const currentIds = new Set(currentMaterials.map((item) => item.id));
-      const previousAchievements = achievements.value
+      const recordedAchievements = achievements.value
+        .filter((item) => {
+          if (item.planId) return String(item.planId) === planId;
+          return item.topic && item.topic === plan.topic;
+        })
         .filter((item) => !currentIds.has(item.id))
         .map((item) => ({ ...item, completed: true }));
 
-      return [...currentMaterials, ...previousAchievements];
-    });
+      return [...currentMaterials, ...recordedAchievements];
+    };
+    const materials = computed(() => materialsForPlan(selectedPlan.value));
+    const selectedMaterialId = ref("");
+    const selectPlan = (plan) => {
+      selectedPlanId.value = planKey(plan);
+      selectedMaterialId.value = "";
+    };
+    const selectedMaterial = computed(
+      () =>
+        materials.value.find(
+          (material) => material.id === selectedMaterialId.value
+        ) || materials.value[0]
+    );
     const completedCount = computed(
       () => materials.value.filter((item) => item.completed).length
     );
-
-    const markMaterialComplete = (material) => {
-      store.commit("completeMaterial", material);
+    const achievementProgress = (plan) => {
+      const items = materialsForPlan(plan);
+      return {
+        completed: items.filter((item) => item.completed).length,
+        total: items.length,
+      };
     };
 
-    return { materials, completedCount, markMaterialComplete };
+    const selectMaterial = (material) => {
+      selectedMaterialId.value = material.id;
+    };
+
+    const markMaterialComplete = (material) => {
+      const alreadyCompleted = store.state.achievements.some(
+        (item) => item.id === material.id
+      );
+      store.commit("completeMaterial", material);
+      if (!alreadyCompleted) store.dispatch("saveAchievement", material);
+    };
+
+    const formatDate = (value) => {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? "日期未提供"
+        : date.toLocaleString("zh-TW");
+    };
+
+    return {
+      plans,
+      selectedPlan,
+      planKey,
+      materials,
+      selectedMaterial,
+      completedCount,
+      achievementProgress,
+      selectPlan,
+      selectMaterial,
+      markMaterialComplete,
+      formatDate,
+    };
   },
 };
 </script>
 
 <style lang="scss" scoped>
 .achievements-page {
+  display: flex;
   height: 100%;
   min-height: 0;
+  flex-direction: column;
   overflow: auto;
-  padding: 30px clamp(18px, 4vw, 54px) 36px;
+  padding: 20px;
   color: #272b32;
   background: #f6f1e6;
 }
 
+.achievements-page.empty-state {
+  padding: 20px;
+}
+
 .achievements-heading {
   display: flex;
+  width: 100%;
   max-width: 1150px;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
   margin: 0 auto 20px;
+}
+
+.achievements-page.empty-state .achievements-heading {
+  margin-bottom: 15px;
+}
+
+.achievements-page.empty-state .achievements-heading h1 {
+  color: #354d65;
+  font-size: 24px;
 }
 
 .eyebrow {
@@ -212,14 +332,40 @@ export default {
 }
 
 .achievement-panel {
+  display: flex;
+  width: 100%;
   max-width: 1150px;
-  min-height: 350px;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
   margin: 0 auto;
   padding: 22px;
   border: 1px solid #e5dfd4;
   border-radius: 17px;
   background: #fffdf8;
   box-shadow: 0 12px 34px rgba(47, 50, 53, 0.06);
+}
+
+.empty-map-card {
+  display: flex;
+  min-height: 300px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  border: 1px solid #e5dfd4;
+  border-radius: 17px;
+  background: #fffdf8;
+  text-align: center;
+}
+
+.empty-map-card h2 {
+  margin: 15px 0 0;
+  font-size: 16px;
+}
+.empty-map-card i {
+  font-size: 36px;
 }
 
 .panel-heading {
@@ -343,45 +489,223 @@ export default {
   background: #dfe6ec;
 }
 
-.empty-achievements {
+.achievement-workspace {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(190px, 0.78fr) minmax(210px, 1fr) minmax(
+      240px,
+      1.15fr
+    );
+  gap: 16px;
+}
+
+.achievement-content {
+  display: contents;
+}
+
+.achievement-plan-list {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  gap: 7px;
+  overflow: auto;
+}
+
+.achievement-plan-list h3 {
+  margin: 0 0 3px;
+  padding: 3px 5px 10px;
+  border-bottom: 1px solid #eee9df;
+  color: #354d65;
+  font-size: 11px;
+}
+
+.achievement-plan-item {
   display: flex;
-  min-height: 260px;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 7px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #555d63;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.achievement-plan-item:hover,
+.achievement-plan-item.selected {
+  border-color: #d8e0e5;
+  color: #354d65;
+  background: #edf1f3;
+}
+
+.plan-item-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 9px;
+  color: #526a84;
+  background: #e8edf1;
+  font-size: 11px;
+}
+
+.plan-item-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.plan-item-copy strong,
+.plan-item-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-item-copy strong {
+  font-size: 10px;
+}
+
+.plan-item-copy small {
+  color: #929895;
+  font-size: 8px;
+}
+
+.achievement-material-list {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  gap: 8px;
+  overflow: auto;
+}
+
+.achievement-material-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #eee9df;
+  border-radius: 11px;
+  color: #555d63;
+  background: #fffdf8;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.achievement-material-item:hover,
+.achievement-material-item.selected {
+  border-color: #d8e0e5;
+  background: #edf1f3;
+}
+
+.achievement-material-item.completed .status-icon {
+  border-color: #bed1c2;
+  color: #63806e;
+  background: #e6eee8;
+}
+
+.achievement-material-item .material-copy {
+  flex: 1;
+}
+
+.material-copy small {
+  overflow: hidden;
+  color: #929895;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.achievement-detail {
+  min-width: 0;
+  min-height: 280px;
+  padding: 22px;
+  border: 1px solid #eee9df;
+  border-radius: 14px;
+  background: #faf8f2;
+}
+
+.empty-plan-achievements {
+  display: flex;
+  min-height: 240px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 26px;
+  padding: 20px;
+  border: 1px solid #eee9df;
+  border-radius: 14px;
+  color: #737b83;
+  background: #faf8f2;
   text-align: center;
 }
 
-.empty-achievements > span {
-  display: grid;
-  width: 48px;
-  height: 48px;
-  place-items: center;
-  border-radius: 15px;
-  color: #526a84;
-  background: #e8edf1;
+.empty-plan-achievements > span {
+  color: #b9955d;
   font-size: 23px;
 }
 
-.empty-achievements h3 {
-  margin: 12px 0 0;
-  font-size: 14px;
+.empty-plan-achievements h3 {
+  margin: 9px 0 0;
+  color: #354d65;
+  font-size: 12px;
 }
-.empty-achievements p {
-  max-width: 370px;
-  margin: 6px 0 13px;
+
+.empty-plan-achievements p {
+  margin: 5px 0 0;
+  font-size: 9px;
+}
+
+.detail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #8c7650;
+  background: #f5ecd8;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.detail-status.completed {
+  color: #63806e;
+  background: #e6eee8;
+}
+
+.achievement-detail h3 {
+  margin: 17px 0 0;
+  color: #354d65;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.detail-topic {
+  margin: 7px 0 0;
   color: #737b83;
   font-size: 10px;
 }
-.empty-achievements a {
-  color: #526a84;
+
+.detail-description {
+  margin: 17px 0;
+  color: #929895;
   font-size: 10px;
-  font-weight: 700;
-  text-decoration: none;
 }
-.empty-achievements a:hover {
-  text-decoration: underline;
+
+.achievement-detail .open-material {
+  width: fit-content;
+  min-height: 38px;
 }
 
 .achievement-note {
@@ -392,9 +716,42 @@ export default {
   text-align: right;
 }
 
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: #fffdf8;
+  background: #354d65;
+  margin-top: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.primary-link:hover {
+  background: #263b50;
+}
+
+@media (max-width: 760px) {
+  .achievements-page.empty-state {
+    padding: 18px 14px;
+  }
+
+  .achievements-page.empty-state .achievements-heading h1 {
+    font-size: 21px;
+  }
+}
+
 @media (max-width: 600px) {
   .achievements-page {
     padding: 20px 13px 28px;
+  }
+  .achievements-page.empty-state {
+    padding: 18px 14px;
   }
   .achievements-heading h1 {
     font-size: 22px;
@@ -432,6 +789,24 @@ export default {
   }
   .open-material {
     margin-left: auto;
+  }
+
+  .achievement-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .achievement-plan-list {
+    max-height: 210px;
+  }
+
+  .achievement-material-list {
+    max-height: 280px;
+  }
+
+  .achievement-detail {
+    min-height: 220px;
+    padding: 17px;
   }
 }
 </style>

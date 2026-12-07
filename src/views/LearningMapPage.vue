@@ -1,67 +1,86 @@
 <template>
   <main class="learning-map-page">
-    <header class="map-heading">
-      <div>
-        <h1>學習地圖</h1>
-      </div>
-      <router-link class="back-link" to="/plan">返回分析結果</router-link>
-    </header>
-
-    <section v-if="!plan || !plan.result" class="empty-map-card">
-      <span class="empty-map-icon" aria-hidden="true">⌁</span>
+    <section v-if="!learningPlans.length" class="empty-map-card">
+      <i class="fa-regular fa-map"></i>
       <h2>先建立一份學習計畫</h2>
-      <p>完成 AI 學習分析後，這裡會依據分析內容繪製你的專屬學習路徑。</p>
-      <router-link class="primary-link" to="/plan"
-        >前往建立學習計畫 <span aria-hidden="true">→</span></router-link
-      >
     </section>
 
-    <section v-else class="map-panel" aria-label="AI 學習路徑流程圖">
-      <div class="map-toolbar">
-        <div class="map-hint">拖曳節點或畫布移動・使用滾輪縮放</div>
-        <button class="fit-button" type="button" @click="fitMap">
-          置中地圖
-        </button>
-      </div>
-
-      <div class="flow-canvas">
-        <VueFlow
-          v-model:nodes="nodes"
-          v-model:edges="edges"
-          :fit-view-on-init="true"
-          :nodes-connectable="false"
-          :elements-selectable="false"
-          :min-zoom="0.1"
-          :max-zoom="1.5"
-          :default-edge-options="{ type: 'smoothstep', animated: false }"
-          aria-label="學習地圖，可拖曳探索各階段"
+    <section v-else class="map-workspace">
+      <aside class="map-plan-index" aria-label="目前建立的學習計劃">
+        <h2>我的學習計劃</h2>
+        <button
+          v-for="item in learningPlans"
+          :key="planKey(item)"
+          class="map-plan-item"
+          :class="{ selected: isSelectedPlan(item) }"
+          type="button"
+          @click="selectPlan(item)"
         >
-          <template #node-topic="{ data }">
-            <div class="map-node topic-node">
-              <Handle type="source" :position="Position.Right" />
-              <strong>{{ data.label }}</strong>
-            </div>
-          </template>
-          <template #node-stage="{ data }">
-            <div class="map-node stage-node">
-              <Handle type="target" :position="Position.Left" />
-              <Handle type="source" :position="Position.Right" />
-              <span class="stage-number">{{ data.number }}</span>
-              <div class="stage-copy">
+          <span class="map-plan-icon" aria-hidden="true">
+            <i class="fa-solid fa-map"></i>
+          </span>
+          <span class="map-plan-copy">
+            <strong>{{ item.topic || "未命名計劃" }}</strong>
+            <small>{{
+              formatPlanDate(item.updatedAt || item.created_at)
+            }}</small>
+          </span>
+        </button>
+      </aside>
+
+      <section
+        v-if="plan && plan.result"
+        class="map-panel"
+        aria-label="AI 學習路徑流程圖"
+      >
+        <div class="map-toolbar">
+          <div class="map-hint">
+            {{ plan.topic || "學習路線" }} · 拖曳節點或畫布移動・使用滾輪縮放
+          </div>
+          <button class="fit-button" type="button" @click="fitMap">
+            置中地圖
+          </button>
+        </div>
+
+        <div class="flow-canvas">
+          <VueFlow
+            v-model:nodes="nodes"
+            v-model:edges="edges"
+            :fit-view-on-init="true"
+            :nodes-connectable="false"
+            :elements-selectable="false"
+            :min-zoom="0.1"
+            :max-zoom="1.5"
+            :default-edge-options="{ type: 'smoothstep', animated: false }"
+            aria-label="學習地圖，可拖曳探索各階段"
+          >
+            <template #node-topic="{ data }">
+              <div class="map-node topic-node">
+                <Handle type="source" :position="Position.Right" />
                 <strong>{{ data.label }}</strong>
-                <small>{{ data.duration || data.summary }}</small>
               </div>
-            </div>
-          </template>
-          <template #node-lesson="{ data }">
-            <div class="map-node lesson-node">
-              <Handle type="target" :position="Position.Left" />
-              <span class="lesson-dot" aria-hidden="true">✓</span>
-              <span>{{ data.label }}</span>
-            </div>
-          </template>
-        </VueFlow>
-      </div>
+            </template>
+            <template #node-stage="{ data }">
+              <div class="map-node stage-node">
+                <Handle type="target" :position="Position.Left" />
+                <Handle type="source" :position="Position.Right" />
+                <span class="stage-number">{{ data.number }}</span>
+                <div class="stage-copy">
+                  <strong>{{ data.label }}</strong>
+                  <small>{{ data.duration || data.summary }}</small>
+                </div>
+              </div>
+            </template>
+            <template #node-lesson="{ data }">
+              <div class="map-node lesson-node">
+                <Handle type="target" :position="Position.Left" />
+                <span class="lesson-dot" aria-hidden="true">✓</span>
+                <span>{{ data.label }}</span>
+              </div>
+            </template>
+          </VueFlow>
+        </div>
+      </section>
     </section>
   </main>
 </template>
@@ -69,15 +88,18 @@
 <script>
 import { computed, nextTick, ref, watch } from "vue";
 import { Handle, Position, VueFlow, useVueFlow } from "@vue-flow/core";
+import { useRoute } from "vue-router";
 import { useStore } from "vuex";
 
 import "@vue-flow/core/dist/style.css";
 import "@vue-flow/core/dist/theme-default.css";
 
 const stageHeading =
-  /(?:第\s*[\d一二三四五六七八九十]+\s*(?:階段|週|章|單元|模組)|(?:階段|phase|week|module|chapter|milestone)\s*\d+|階段|週次|模組|章節|單元)/i;
+  /(?:第\s*[\d一二三四五六七八九十]+\s*(?:階段|週|章|單元|模組)|(?:階段|phase|stage|week|module|chapter|milestone)\s*\d+)/i;
 const excludedHeading =
   /(?:教材|資源|推薦|總結|結語|學習目標|前置知識|注意事項|預估時程|參考資料|驗證標準|驗收標準|檢核標準|評量標準)/i;
+const stageTitlePrefix =
+  /^(?:第\s*[\d一二三四五六七八九十]+\s*階段|階段\s*[\d一二三四五六七八九十]+|(?:phase|stage)\s*#?\s*\d+)\s*[：:、.．—-]?\s*/i;
 const nonLearningContent =
   /^(?:驗證標準|驗收標準|檢核標準|檢查標準|評量標準|測試標準|完成標準|驗證方式|validation criteria|verification criteria|acceptance criteria|success criteria)(?:\s*[:：—-]\s*.*)?$/i;
 
@@ -141,10 +163,9 @@ function stripBracketedText(value) {
 
 function cleanStageTitle(value) {
   return stripBracketedText(value)
-    .replace(
-      /^(?:第\s*[\d一二三四五六七八九十]+\s*階段|階段\s*[\d一二三四五六七八九十]+|(?:phase|stage)\s*#?\s*\d+|(?:week|milestone)\s*#?\s*\d*)\s*[：:、.．—-]?\s*/i,
-      ""
-    )
+    .replace(/^[\s/|>#+*_]+/, "")
+    .replace(stageTitlePrefix, "")
+    .replace(/^(?:week|milestone)\s*#?\s*\d*\s*[：:、.．—-]?\s*/i, "")
     .replace(
       /[（(]\s*(?:week\s*\d+|第\s*[\d一二三四五六七八九十]+\s*週)\s*[）)]/gi,
       ""
@@ -172,6 +193,8 @@ function cleanStageTitle(value) {
 
 function cleanNodeText(value) {
   const text = stripBracketedText(value)
+    .replace(/^[\s/|>#+*_]+/, "")
+    .replace(stageTitlePrefix, "")
     .replace(/\b(?:week|milestone)\s*#?\s*\d*\b/gi, "")
     .replace(/[（(]\s*[）)]/g, "")
     .replace(/\s+([：:、,，.．!?！？])/g, "$1")
@@ -212,14 +235,16 @@ function parseStages(markdown) {
       }
     });
 
-  let chosen = sections.filter((item) => stageHeading.test(item.title));
+  let chosen = sections.filter(
+    (item) => stageHeading.test(item.title) || extractDuration(item.title)
+  );
   if (!chosen.length) {
     chosen = sections.filter((item) => !excludedHeading.test(item.title));
   }
 
   if (chosen.length) {
     return chosen.map((item) => ({
-      title: cleanStageTitle(item.title),
+      title: cleanStageTitle(item.title) || "學習內容",
       duration: extractDuration(item.title),
       items: item.items.map(cleanNodeText).filter(Boolean).slice(0, 6),
     }));
@@ -254,8 +279,43 @@ export default {
   components: { VueFlow, Handle },
   setup() {
     const store = useStore();
+    const route = useRoute();
     const { fitView } = useVueFlow();
-    const plan = computed(() => store.state.learningPlan);
+    const learningPlans = computed(() => store.state.learningPlans);
+    const planKey = (item) =>
+      String(
+        item._id ||
+          item.id ||
+          `${item.topic || "plan"}-${item.updatedAt || item.created_at || ""}`
+      );
+    const selectedPlanId = ref(
+      String(
+        route.query.planId ||
+          (store.state.learningPlan && planKey(store.state.learningPlan)) ||
+          (learningPlans.value[0] && planKey(learningPlans.value[0])) ||
+          ""
+      )
+    );
+    const plan = computed(
+      () =>
+        learningPlans.value.find(
+          (item) => planKey(item) === selectedPlanId.value
+        ) ||
+        learningPlans.value[0] ||
+        store.state.learningPlan
+    );
+    const isSelectedPlan = (item) =>
+      plan.value && planKey(item) === planKey(plan.value);
+    const selectPlan = (item) => {
+      selectedPlanId.value = planKey(item);
+    };
+    const formatPlanDate = (value) => {
+      if (!value) return "日期未提供";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? "日期未提供"
+        : date.toLocaleDateString("zh-TW");
+    };
     const stages = computed(() => parseStages(plan.value?.result));
     const nodes = ref([]);
     const edges = ref([]);
@@ -355,11 +415,23 @@ export default {
       fitView({ padding: 0.18, duration: 250 });
     };
 
-    watch(() => plan.value?.result, buildMap, { immediate: true });
+    watch(plan, buildMap, { immediate: true });
 
     const fitMap = () => fitView({ padding: 0.18, duration: 250 });
 
-    return { plan, stages, nodes, edges, Position, fitMap };
+    return {
+      learningPlans,
+      plan,
+      stages,
+      nodes,
+      edges,
+      Position,
+      fitMap,
+      planKey,
+      isSelectedPlan,
+      selectPlan,
+      formatPlanDate,
+    };
   },
 };
 </script>
@@ -370,7 +442,7 @@ export default {
   height: 100%;
   min-height: 0;
   flex-direction: column;
-  padding: 24px 28px 20px;
+  padding: 20px;
   color: #272b32;
   background: #f6f1e6;
 }
@@ -651,7 +723,7 @@ export default {
 
 .empty-map-card h2 {
   margin: 15px 0 0;
-  font-size: 17px;
+  font-size: 16px;
 }
 .empty-map-card p {
   max-width: 380px;
@@ -659,9 +731,14 @@ export default {
   color: #737b83;
   font-size: 11px;
 }
+.empty-map-card i {
+  font-size: 36px;
+}
+
 .primary-link {
   color: #fffdf8;
   background: #354d65;
+  margin-top: 30px;
 }
 .primary-link:hover {
   background: #263b50;
@@ -692,6 +769,121 @@ export default {
   }
   .flow-canvas {
     min-height: 260px;
+  }
+}
+
+.map-workspace {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(210px, 0.28fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.map-plan-index {
+  min-width: 0;
+  overflow: auto;
+  padding: 14px 11px;
+  border: 1px solid #e5dfd4;
+  border-radius: 15px;
+  background: #fffdf8;
+  box-shadow: 0 12px 34px rgba(47, 50, 53, 0.06);
+}
+
+.map-plan-index h2 {
+  margin: 0 5px 11px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #eee9df;
+  color: #354d65;
+  font-size: 12px;
+}
+
+.map-plan-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  margin-top: 7px;
+  padding: 9px 7px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #555d63;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-plan-item:hover,
+.map-plan-item.selected {
+  border-color: #d8e0e5;
+  color: #354d65;
+  background: #edf1f3;
+}
+
+.map-plan-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 9px;
+  color: #526a84;
+  background: #e8edf1;
+  font-size: 11px;
+}
+
+.map-plan-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.map-plan-copy strong,
+.map-plan-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-plan-copy strong {
+  font-size: 10px;
+}
+
+.map-plan-copy small {
+  color: #929895;
+  font-size: 8px;
+}
+
+.map-toolbar .map-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .map-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(350px, 1fr);
+    gap: 10px;
+    overflow: visible;
+  }
+
+  .map-plan-index {
+    max-height: 185px;
+    padding: 10px 8px;
+  }
+
+  .map-plan-index h2 {
+    margin-bottom: 6px;
+    padding-bottom: 7px;
+  }
+
+  .map-panel {
+    min-height: 350px;
   }
 }
 </style>

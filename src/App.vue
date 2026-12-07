@@ -2,132 +2,315 @@
   <div class="app-shell">
     <aside class="sidebar">
       <router-link class="brand" to="/" aria-label="學習拾光首頁">
-        <span class="brand-mark" aria-hidden="true">拾</span>
+        <span class="brand-mark" aria-hidden="true">
+          <i class="fa-solid fa-book-open"></i>
+        </span>
         <span class="brand-copy">
           <strong>學習拾光</strong>
         </span>
       </router-link>
 
-      <p class="nav-label">學習空間</p>
       <nav class="sidebar-nav" aria-label="主要導覽">
         <router-link
           class="nav-item"
           to="/"
           exact-active-class="active"
-          aria-label="學習總覽"
-          title="學習總覽"
+          aria-label="首頁"
+          title="首頁"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="4" y="4" width="6" height="6" rx="1.5" />
-            <rect x="14" y="4" width="6" height="6" rx="1.5" />
-            <rect x="4" y="14" width="6" height="6" rx="1.5" />
-            <rect x="14" y="14" width="6" height="6" rx="1.5" />
-          </svg>
-          <span>學習總覽</span>
+          <i class="fa-solid fa-house"></i>
+          <span>首頁</span>
         </router-link>
         <router-link
+          v-if="isAuthenticated"
           class="nav-item"
           to="/plan"
           exact-active-class="active"
-          aria-label="建立學習計畫"
-          title="建立學習計畫"
+          aria-label="學習計劃"
+          title="學習計劃"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 5h12M8 12h12M8 19h12" />
-            <path d="m3.5 5 .8.8L6 4m-2.5 8 .8.8L6 11m-2.5 8 .8.8L6 18" />
-          </svg>
-          <span>建立學習計畫</span>
+          <i class="fa-solid fa-bars-staggered"></i>
+          <span>學習計畫</span>
         </router-link>
         <router-link
+          v-if="isAuthenticated"
           class="nav-item"
           to="/learning-map"
           exact-active-class="active"
           aria-label="學習地圖"
           title="學習地圖"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="5" cy="6" r="2" />
-            <circle cx="19" cy="18" r="2" />
-            <circle cx="18" cy="6" r="2" />
-            <path d="M7 6h7a4 4 0 0 1 4 4v6M5 8v8a2 2 0 0 0 2 2h10" />
-          </svg>
+          <i class="fa-regular fa-map"></i>
           <span>學習地圖</span>
         </router-link>
         <router-link
+          v-if="isAuthenticated"
           class="nav-item"
           to="/achievements"
           exact-active-class="active"
           aria-label="成就系統"
           title="成就系統"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-            <path
-              d="M8 6H5v2a4 4 0 0 0 4 4m7-6h3v2a4 4 0 0 1-4 4m-3 0v4m-4 4h8m-7-4h6v4H9z"
-            />
-          </svg>
+          <i class="fa-solid fa-trophy"></i>
           <span>成就系統</span>
         </router-link>
       </nav>
+
+      <div class="sidebar-footer">
+        <section v-if="!isAuthenticated" class="sidebar-auth">
+          <div ref="googleButton" class="sidebar-google-button"></div>
+          <small v-if="authError" role="alert">{{ authError }}</small>
+          <small v-else-if="setupMessage">{{ setupMessage }}</small>
+        </section>
+        <section v-else class="sidebar-user">
+          <img v-if="authUser.picture" :src="authUser.picture" alt="" />
+          <div class="sidebar-user-copy">
+            <strong>{{ authUser.name || "已登入" }}</strong>
+            <small>{{ authUser.email }}</small>
+          </div>
+          <button
+            type="button"
+            aria-label="登出"
+            title="登出"
+            @click="requestLogout"
+          >
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </section>
+      </div>
     </aside>
 
     <div class="app-content">
       <router-view />
     </div>
 
-    <Transition name="achievement-toast">
+    <Transition name="toast-slide">
       <aside
-        v-if="achievementNotice"
-        class="achievement-toast"
+        v-if="toastNotice"
+        class="app-toast"
+        :class="`app-toast-${toastNotice.type}`"
         role="status"
         aria-live="polite"
       >
-        <span class="toast-medal" aria-hidden="true">✦</span>
+        <span class="toast-icon" aria-hidden="true">
+          <i class="fa-solid fa-circle-check"></i>
+        </span>
         <div class="toast-copy">
-          <strong>成就解鎖！</strong>
-          <span>恭喜完成「{{ achievementNotice.title }}」教材！</span>
+          <strong>{{ toastNotice.title }}</strong>
+          <span>{{ toastNotice.message }}</span>
         </div>
         <button
           class="toast-close"
           type="button"
-          aria-label="關閉成就通知"
-          @click="dismissAchievementNotice"
+          aria-label="關閉通知"
+          @click="dismissToast"
         >
           ×
         </button>
       </aside>
     </Transition>
+
+    <ConfirmDialog
+      :visible="logoutConfirmVisible"
+      title="確定要登出嗎？"
+      message="登出後會返回首頁，個人學習資料會在下次登入時重新載入。"
+      confirm-text="登出"
+      cancel-text="繼續使用"
+      :loading="isSigningOut"
+      loading-text="登出中…"
+      @cancel="logoutConfirmVisible = false"
+      @confirm="confirmLogout"
+    />
   </div>
 </template>
 
 <script>
-import { computed, onBeforeUnmount, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useStore } from "vuex";
+
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
+import { apiService } from "@/service/api";
+
+const GOOGLE_IDENTITY_SCRIPT = "https://accounts.google.com/gsi/client";
 
 export default {
   name: "App",
+  components: { ConfirmDialog },
   setup() {
     const store = useStore();
-    const achievementNotice = computed(() => store.state.achievementNotice);
+    const route = useRoute();
+    const router = useRouter();
+    const isAuthenticated = computed(() => store.getters.isAuthenticated);
+    const authUser = computed(() => store.state.auth.user);
+    const authError = computed(() => store.state.auth.error);
+    const toastNotice = computed(() => store.state.toastNotice);
+    const googleButton = ref(null);
+    const setupMessage = ref("");
+    const logoutConfirmVisible = ref(false);
+    const isSigningOut = ref(false);
     let dismissTimer = null;
+    let googleClientId = "";
+    let googleIdentityInitialized = false;
+    let renderedGoogleButton = null;
+    let googleScriptPromise = null;
 
-    const dismissAchievementNotice = () => {
+    const dismissToast = () => {
       if (dismissTimer) clearTimeout(dismissTimer);
-      store.commit("clearAchievementNotice");
+      store.commit("clearToast");
     };
 
-    watch(achievementNotice, (notice) => {
+    watch(toastNotice, (notice) => {
       if (dismissTimer) clearTimeout(dismissTimer);
       if (notice) {
-        dismissTimer = setTimeout(dismissAchievementNotice, 5000);
+        dismissTimer = setTimeout(dismissToast, 3600);
       }
+    });
+
+    const requestLogout = () => {
+      logoutConfirmVisible.value = true;
+    };
+
+    const confirmLogout = async () => {
+      if (isSigningOut.value) return;
+      isSigningOut.value = true;
+      try {
+        await store.dispatch("logout");
+        logoutConfirmVisible.value = false;
+        await router.replace({ name: "HomePage" });
+        store.commit("showToast", {
+          title: "已登出",
+          message: "你已安全登出學習拾光。",
+        });
+      } finally {
+        isSigningOut.value = false;
+      }
+    };
+
+    const initializeGoogleIdentity = (clientId) => {
+      const googleIdentity = window.google?.accounts?.id;
+      if (!googleIdentity || !googleButton.value) return;
+
+      if (!googleIdentityInitialized) {
+        googleIdentity.initialize({
+          client_id: clientId,
+          callback: async (response) => {
+            try {
+              await store.dispatch("signInWithGoogle", response.credential);
+              const redirect = route.query.redirect;
+              if (
+                typeof redirect === "string" &&
+                redirect.startsWith("/") &&
+                !redirect.startsWith("//")
+              ) {
+                await router.replace(redirect);
+              }
+            } catch (_error) {
+              // The authentication error is displayed from Vuex state below.
+            }
+          },
+        });
+        googleIdentityInitialized = true;
+      }
+
+      if (renderedGoogleButton === googleButton.value) return;
+      googleIdentity.renderButton(googleButton.value, {
+        theme: "outline",
+        size: "large",
+        shape: "pill",
+        text: "signin_with",
+        locale: "zh-TW",
+        width: 200,
+      });
+      renderedGoogleButton = googleButton.value;
+    };
+
+    const loadGoogleIdentityScript = () => {
+      if (window.google?.accounts?.id) return Promise.resolve();
+      if (googleScriptPromise) return googleScriptPromise;
+
+      googleScriptPromise = new Promise((resolve, reject) => {
+        let script = document.querySelector(
+          `script[src="${GOOGLE_IDENTITY_SCRIPT}"]`
+        );
+        if (!script) {
+          script = document.createElement("script");
+          script.src = GOOGLE_IDENTITY_SCRIPT;
+          script.async = true;
+          script.defer = true;
+        }
+        script.addEventListener("load", resolve, { once: true });
+        script.addEventListener(
+          "error",
+          () => reject(new Error("無法載入 Google 登入服務，請檢查網路。")),
+          { once: true }
+        );
+        if (!script.isConnected) document.head.appendChild(script);
+      }).catch((error) => {
+        googleScriptPromise = null;
+        throw error;
+      });
+
+      return googleScriptPromise;
+    };
+
+    const ensureGoogleButton = async () => {
+      if (isAuthenticated.value) return;
+      try {
+        const config = await apiService.get("/config");
+        if (!config.googleClientId) {
+          setupMessage.value = "請設定後端 GOOGLE_CLIENT_ID。";
+          return;
+        }
+        googleClientId = config.googleClientId;
+        await loadGoogleIdentityScript();
+        await nextTick();
+        if (!isAuthenticated.value) {
+          initializeGoogleIdentity(googleClientId);
+        }
+      } catch (error) {
+        setupMessage.value =
+          error.message || "無法讀取登入設定，請確認後端服務已啟動。";
+      }
+    };
+
+    onMounted(ensureGoogleButton);
+
+    watch(isAuthenticated, async (authenticated) => {
+      renderedGoogleButton = null;
+      if (authenticated) {
+        window.google?.accounts?.id?.cancel();
+        return;
+      }
+      setupMessage.value = "";
+      await nextTick();
+      await ensureGoogleButton();
     });
 
     onBeforeUnmount(() => {
       if (dismissTimer) clearTimeout(dismissTimer);
     });
 
-    return { achievementNotice, dismissAchievementNotice };
+    return {
+      isAuthenticated,
+      authUser,
+      authError,
+      toastNotice,
+      dismissToast,
+      googleButton,
+      setupMessage,
+      logoutConfirmVisible,
+      isSigningOut,
+      requestLogout,
+      confirmLogout,
+    };
   },
 };
 </script>
@@ -158,15 +341,15 @@ body {
 
 #app {
   height: 100vh;
-  padding: 24px;
+  padding: 10px;
 }
 
 .app-shell {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   width: 100%;
   max-width: 1540px;
-  height: calc(100vh - 48px);
+  height: calc(100vh - 20px);
   min-height: 0;
   margin: 0 auto;
   overflow: hidden;
@@ -239,6 +422,84 @@ body {
   gap: 5px;
 }
 
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 22px;
+}
+
+.sidebar-auth,
+.sidebar-user {
+  padding: 13px 11px;
+  border-radius: 14px;
+}
+
+.sidebar-google-button {
+  min-height: 40px;
+}
+
+.sidebar-auth small {
+  display: block;
+  margin-top: 7px;
+  color: #9a5c4f;
+  font-size: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.sidebar-user img {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.sidebar-user-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.sidebar-user-copy strong,
+.sidebar-user-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-copy strong {
+  color: #354d65;
+  font-size: 11px;
+}
+
+.sidebar-user-copy small {
+  color: #818780;
+  font-size: 9px;
+}
+
+.sidebar-user button {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border: 0;
+  border-radius: 8px;
+  color: #272b32;
+  background: transparent;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.sidebar-user button:hover {
+  color: #354d65;
+}
+
 .nav-item {
   display: flex;
   min-height: 44px;
@@ -283,33 +544,33 @@ body {
   background: #f8f5ec;
 }
 
-.achievement-toast {
+.app-toast {
   position: fixed;
-  z-index: 1000;
-  right: 36px;
-  bottom: 36px;
+  z-index: 2500;
+  right: 24px;
+  bottom: 24px;
   display: flex;
-  width: min(380px, calc(100vw - 32px));
+  width: min(390px, calc(100vw - 32px));
   align-items: center;
   gap: 13px;
-  padding: 15px 15px 15px 17px;
-  border: 1px solid #e8d7b5;
-  border-radius: 15px;
+  padding: 13px 14px;
+  border: 1px solid #d8e0e5;
+  border-radius: 14px;
   color: #354d65;
   background: #fffdf8;
-  box-shadow: 0 16px 44px rgba(27, 40, 53, 0.2);
+  box-shadow: 0 16px 44px rgba(27, 40, 53, 0.22);
 }
 
-.toast-medal {
+.toast-icon {
   display: grid;
-  width: 39px;
-  height: 39px;
-  flex: 0 0 39px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 10px;
   color: #fffdf8;
-  background: #b9955d;
-  font-size: 19px;
+  background: #63806e;
+  font-size: 15px;
 }
 
 .toast-copy {
@@ -323,6 +584,7 @@ body {
   font-size: 13px;
 }
 .toast-copy span {
+  display: block;
   color: #737b83;
   font-size: 11px;
   line-height: 1.5;
@@ -339,13 +601,13 @@ body {
   cursor: pointer;
 }
 
-.achievement-toast-enter-active,
-.achievement-toast-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+.toast-slide-enter-active,
+.toast-slide-leave-active {
+  transition: opacity 0.28s ease, transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.achievement-toast-enter-from,
-.achievement-toast-leave-to {
-  transform: translateY(10px);
+.toast-slide-enter-from,
+.toast-slide-leave-to {
+  transform: translateX(115%) scale(0.88);
   opacity: 0;
 }
 
@@ -364,10 +626,10 @@ body {
   }
 
   .sidebar {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
     padding: 12px 16px;
     border-right: 0;
     border-bottom: 1px solid #e5dfd4;
@@ -402,6 +664,26 @@ body {
     gap: 5px;
   }
 
+  .sidebar-footer {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+
+  .sidebar-auth,
+  .sidebar-user {
+    padding: 7px 9px;
+  }
+
+  .sidebar-auth small {
+    margin: 5px 0 0;
+  }
+
+  .sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
   .nav-item {
     width: 36px;
     min-height: 38px;
@@ -418,7 +700,7 @@ body {
     flex-basis: 16px;
   }
 
-  .achievement-toast {
+  .app-toast {
     right: 12px;
     bottom: 12px;
   }
