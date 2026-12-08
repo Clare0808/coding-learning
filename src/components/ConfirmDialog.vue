@@ -110,6 +110,10 @@ export default {
   background: #fffdf8;
   box-shadow: 0 28px 80px rgba(5, 13, 26, 0.32);
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
 }
 
 .confirm-icon {
@@ -119,20 +123,14 @@ export default {
   place-items: center;
   margin: 0 auto;
   border-radius: 15px;
-  color: #526a84;
-  background: #e8edf1;
-  font-size: 19px;
-}
-
-.confirm-card.danger .confirm-icon {
-  color: #995c52;
-  background: #f7e9e5;
+  color: #272b32;
+  font-size: 36px;
 }
 
 .confirm-card h2 {
   margin: 15px 0 0;
-  color: #354d65;
-  font-size: 17px;
+  color: #272b32;
+  font-size: 16px;
 }
 
 .confirm-card p {
@@ -144,48 +142,47 @@ export default {
 }
 
 .confirm-actions {
+  width: 90%;
   display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 23px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 30px;
 }
 
 .confirm-actions button {
-  min-width: 104px;
+  min-width: 100px;
   min-height: 40px;
   padding: 0 15px;
   border: 0;
   border-radius: 10px;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .confirm-cancel {
-  color: #526a84;
-  background: #edf1f3;
+  background: #bad1e8;
+  color: #272b32;
+  transition: all 0.3s ease;
 }
 
 .confirm-cancel:hover:not(:disabled) {
-  background: #dfe6ec;
+  color: #fffdf8;
+  background: #354d65;
+  transform: translateY(-2px);
 }
 
 .confirm-submit {
   color: #fffdf8;
   background: #354d65;
+  transition: all 0.3s ease;
 }
 
 .confirm-submit:hover:not(:disabled) {
-  background: #263b50;
-}
-
-.confirm-submit.danger {
-  background: #995c52;
-}
-
-.confirm-submit.danger:hover:not(:disabled) {
-  background: #80483f;
+  transform: translateY(-2px);
+  background: #bad1e8;
+  color: #272b32;
 }
 
 .confirm-actions button:disabled {

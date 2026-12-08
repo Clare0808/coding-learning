@@ -13,7 +13,9 @@
             v-for="plan in plans"
             :key="planKey(plan)"
             class="achievement-plan-item"
-            :class="{ selected: selectedPlan?.planKey === planKey(plan) }"
+            :class="{
+              selected: selectedPlan && planKey(selectedPlan) === planKey(plan),
+            }"
             type="button"
             @click="selectPlan(plan)"
           >
@@ -31,69 +33,85 @@
         </nav>
 
         <div class="achievement-content">
-          <nav
-            v-if="materials.length"
-            class="achievement-material-list"
-            aria-label="此計劃的教材成就"
-          >
-            <button
-              v-for="material in materials"
-              :key="material.id"
-              class="achievement-material-item"
-              :class="{
-                completed: material.completed,
-                selected: selectedMaterial?.id === material.id,
-              }"
-              type="button"
-              @click="selectMaterial(material)"
+          <Transition name="achievement-materials" mode="out-in">
+            <nav
+              v-if="materials.length"
+              :key="selectedPlan ? planKey(selectedPlan) : 'no-plan'"
+              class="achievement-material-list"
+              aria-label="此計劃的教材成就"
             >
-              <span class="status-icon" aria-hidden="true">
-                {{ material.completed ? "✓" : "○" }}
-              </span>
-              <span class="material-copy">
-                <strong>{{ material.title }}</strong>
-                <small>{{ material.topic || "未分類教材" }}</small>
-              </span>
-              <span class="status-badge" :class="{ done: material.completed }">
-                {{ material.completed ? "已完成" : "未完成" }}
-              </span>
-            </button>
-          </nav>
+              <button
+                v-for="material in materials"
+                :key="material.id"
+                class="achievement-material-item"
+                :class="{
+                  completed: material.completed,
+                  selected: selectedMaterial?.id === material.id,
+                }"
+                type="button"
+                @click="selectMaterial(material)"
+              >
+                <span class="status-icon" aria-hidden="true">
+                  {{ material.completed ? "✓" : "○" }}
+                </span>
+                <span class="material-copy">
+                  <strong>{{ material.title }}</strong>
+                  <small>{{ material.topic || "未分類教材" }}</small>
+                </span>
+                <span
+                  class="status-badge"
+                  :class="{ done: material.completed }"
+                >
+                  {{ material.completed ? "已完成" : "未完成" }}
+                </span>
+              </button>
+            </nav>
+          </Transition>
 
-          <article v-if="selectedMaterial" class="achievement-detail">
+          <Transition name="achievement-detail" mode="out-in" appear>
+            <article
+              v-if="selectedMaterial"
+              :key="`${planKey(selectedPlan)}-${selectedMaterial.id}`"
+              class="achievement-detail"
+            >
+              <div
+                class="detail-status"
+                :class="{ completed: selectedMaterial.completed }"
+              >
+                <span aria-hidden="true">{{
+                  selectedMaterial.completed ? "✓" : "○"
+                }}</span>
+                {{ selectedMaterial.completed ? "已完成" : "待探索" }}
+              </div>
+              <h3>{{ selectedMaterial.title }}</h3>
+              <p class="detail-topic">
+                {{ selectedMaterial.topic || "未分類教材" }}
+              </p>
+              <p class="detail-description">
+                {{
+                  selectedMaterial.completedAt
+                    ? `完成時間：${formatDate(selectedMaterial.completedAt)}`
+                    : "開啟教材連結後，系統會記錄這項成就。"
+                }}
+              </p>
+              <a
+                class="open-material"
+                :href="selectedMaterial.href"
+                target="_blank"
+                rel="noopener noreferrer"
+                @click="markMaterialComplete(selectedMaterial)"
+              >
+                開啟教材
+              </a>
+            </article>
             <div
-              class="detail-status"
-              :class="{ completed: selectedMaterial.completed }"
+              v-else
+              key="empty-achievement-detail"
+              class="empty-plan-achievements"
             >
-              <span aria-hidden="true">{{
-                selectedMaterial.completed ? "✓" : "○"
-              }}</span>
-              {{ selectedMaterial.completed ? "已完成" : "待探索" }}
+              <h3>這份計劃還沒有教材成就</h3>
             </div>
-            <h3>{{ selectedMaterial.title }}</h3>
-            <p class="detail-topic">
-              {{ selectedMaterial.topic || "未分類教材" }}
-            </p>
-            <p class="detail-description">
-              {{
-                selectedMaterial.completedAt
-                  ? `完成時間：${formatDate(selectedMaterial.completedAt)}`
-                  : "開啟教材連結後，系統會記錄這項成就。"
-              }}
-            </p>
-            <a
-              class="open-material"
-              :href="selectedMaterial.href"
-              target="_blank"
-              rel="noopener noreferrer"
-              @click="markMaterialComplete(selectedMaterial)"
-            >
-              開啟教材
-            </a>
-          </article>
-          <div v-else class="empty-plan-achievements">
-            <h3>這份計劃還沒有教材成就</h3>
-          </div>
+          </Transition>
         </div>
       </div>
     </section>
@@ -477,16 +495,19 @@ export default {
   gap: 5px;
   padding: 0 10px;
   border-radius: 8px;
-  color: #354d65;
-  background: #e8edf1;
+  color: #fffdf8;
+  background: #354d65;
   font-size: 10px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  transition: all 0.3s ease;
 }
 
 .open-material:hover {
-  background: #dfe6ec;
+  transform: translateY(-2px);
+  background: #bad1e8;
+  color: #272b32;
 }
 
 .achievement-workspace {
@@ -529,18 +550,18 @@ export default {
   padding: 9px 7px;
   border: 1px solid transparent;
   border-radius: 10px;
-  color: #555d63;
+  color: #354d65;
   background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .achievement-plan-item:hover,
 .achievement-plan-item.selected {
-  border-color: #d8e0e5;
   color: #354d65;
-  background: #edf1f3;
+  background: #f6f1e6;
 }
 
 .plan-item-icon {
@@ -550,8 +571,7 @@ export default {
   flex: 0 0 30px;
   place-items: center;
   border-radius: 9px;
-  color: #526a84;
-  background: #e8edf1;
+  color: #272b32;
   font-size: 11px;
 }
 
@@ -571,12 +591,13 @@ export default {
 }
 
 .plan-item-copy strong {
-  font-size: 10px;
+  color: #272b32;
+  font-size: 14px;
 }
 
 .plan-item-copy small {
-  color: #929895;
-  font-size: 8px;
+  color: #272b32;
+  font-size: 10px;
 }
 
 .achievement-material-list {
@@ -605,8 +626,8 @@ export default {
 
 .achievement-material-item:hover,
 .achievement-material-item.selected {
-  border-color: #d8e0e5;
-  background: #edf1f3;
+  color: #354d65;
+  background: #f6f1e6;
 }
 
 .achievement-material-item.completed .status-icon {
@@ -634,6 +655,36 @@ export default {
   border: 1px solid #eee9df;
   border-radius: 14px;
   background: #faf8f2;
+}
+
+.achievement-detail-enter-active,
+.achievement-detail-leave-active {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.achievement-detail-enter-from {
+  transform: translateX(18px);
+  opacity: 0;
+}
+
+.achievement-detail-leave-to {
+  transform: translateX(-14px);
+  opacity: 0;
+}
+
+.achievement-materials-enter-active,
+.achievement-materials-leave-active {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.achievement-materials-enter-from {
+  transform: translateY(10px);
+  opacity: 0;
+}
+
+.achievement-materials-leave-to {
+  transform: translateY(-8px);
+  opacity: 0;
 }
 
 .empty-plan-achievements {
@@ -701,6 +752,22 @@ export default {
   margin: 17px 0;
   color: #929895;
   font-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-materials-enter-active,
+  .achievement-materials-leave-active,
+  .achievement-detail-enter-active,
+  .achievement-detail-leave-active {
+    transition: none;
+  }
+
+  .achievement-materials-enter-from,
+  .achievement-materials-leave-to,
+  .achievement-detail-enter-from,
+  .achievement-detail-leave-to {
+    transform: none;
+  }
 }
 
 .achievement-detail .open-material {

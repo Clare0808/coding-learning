@@ -15,306 +15,336 @@
       ></i>
     </button>
 
-    <section v-if="!isCreating" class="plans-workspace">
-      <aside class="plans-index" aria-label="目前建立的學習計劃">
-        <div class="plans-index-heading">
-          <h2>我的計劃</h2>
-          <span>{{ learningPlans.length }}</span>
-        </div>
-        <button
-          v-for="plan in learningPlans"
-          :key="planKey(plan)"
-          class="plan-index-item"
-          :class="{ selected: isSelectedPlan(plan) }"
-          type="button"
-          @click="selectPlan(plan)"
-        >
-          <span class="plan-index-icon" aria-hidden="true">
-            <i class="fa-solid fa-book-open"></i>
-          </span>
-          <span class="plan-index-copy">
-            <strong>{{ plan.topic || "未命名計劃" }}</strong>
-            <small>{{
-              formatPlanDate(plan.updatedAt || plan.created_at)
-            }}</small>
-          </span>
-        </button>
-      </aside>
-
-      <section class="plan-detail-panel" aria-live="polite">
-        <template v-if="selectedPlan">
-          <header class="selected-plan-heading">
-            <div>
-              <h2>{{ selectedPlan.topic || "學習計劃" }}</h2>
+    <Transition name="plan-mode" mode="out-in">
+      <section v-if="!isCreating" key="plan-list" class="plans-workspace">
+        <aside class="plans-index" aria-label="目前建立的學習計劃">
+          <div class="plans-index-heading">
+            <h2>我的計劃</h2>
+          </div>
+          <button
+            v-for="plan in learningPlans"
+            :key="planKey(plan)"
+            class="plan-index-item"
+            :class="{ selected: isSelectedPlan(plan) }"
+            type="button"
+            @click="selectPlan(plan)"
+          >
+            <span class="plan-index-icon" aria-hidden="true">
+              <i class="fa-solid fa-book-open"></i>
+            </span>
+            <span class="plan-index-copy">
+              <strong>{{ plan.topic || "未命名計劃" }}</strong>
               <small>{{
-                formatPlanDate(
-                  selectedPlan.updatedAt || selectedPlan.created_at
-                )
+                formatPlanDate(plan.updatedAt || plan.created_at)
               }}</small>
-            </div>
-            <div class="plan-detail-actions">
-              <router-link
-                class="map-link-button"
-                :to="{
-                  name: 'LearningMapPage',
-                  query: {
-                    planId: selectedPlan._id || selectedPlan.id || undefined,
-                  },
-                }"
-              >
-                查看學習地圖
-              </router-link>
-              <button
-                class="delete-plan-button"
-                type="button"
-                :disabled="isDeletingPlan"
-                @click="requestDeletePlan(selectedPlan)"
-              >
-                {{ isDeletingPlan ? "刪除中" : "刪除計劃" }}
-              </button>
-            </div>
-          </header>
-          <p v-if="deleteError" class="delete-plan-error" role="alert">
-            {{ deleteError }}
-          </p>
-          <div
-            class="selected-plan-result"
-            @click="
-              handleMaterialClick(
-                $event,
-                selectedPlan.topic,
-                selectedPlan._id || selectedPlan.id
-              )
-            "
-          >
-            <div class="response-markdown" v-html="selectedPlanHtml"></div>
-          </div>
-        </template>
-        <div v-else class="empty-plan-detail">
-          <i class="fa-solid fa-bars-staggered"></i>
-          <h2>先建立一份學習計畫</h2>
-        </div>
-      </section>
-    </section>
+            </span>
+          </button>
+        </aside>
 
-    <section v-else class="planner-layout" aria-label="建立個人學習計畫">
-      <section
-        class="question-card"
-        aria-live="polite"
-        :aria-busy="isSubmitting"
-      >
-        <div class="progress-track" aria-label="問卷進度">
-          <span :style="{ width: `${(currentStep / 5) * 100}%` }"></span>
-        </div>
-
-        <div class="question-content">
-          <template v-if="currentStep === 1">
-            <h2>{{ currentQuestion.title }}</h2>
-            <p class="question-hint">{{ currentQuestion.hint }}</p>
+        <section class="plan-detail-panel" aria-live="polite">
+          <Transition name="plan-detail" mode="out-in">
             <div
-              class="topic-input-wrap"
-              :class="{ selected: answers.topicType === 'custom' }"
+              :key="selectedPlan ? planKey(selectedPlan) : 'empty-plan'"
+              class="plan-detail-content"
             >
-              <input
-                v-model.trim="answers.customTopic"
-                type="text"
-                :placeholder="currentQuestion.inputPlaceholder"
-                :aria-label="currentQuestion.inputLabel"
-                @focus="answers.topicType = 'custom'"
-              />
-            </div>
-            <div class="options-grid topic-options">
-              <button
-                v-for="topic in topics"
-                :key="topic.value"
-                class="option-card topic-card"
-                :class="{ chosen: answers.topicType === topic.value }"
-                type="button"
-                :aria-pressed="answers.topicType === topic.value"
-                @click="selectTopic(topic.value)"
-              >
-                <span class="option-copy"
-                  ><strong>{{ topic.label }}</strong
-                  ><small>{{ topic.description }}</small></span
+              <template v-if="selectedPlan">
+                <header class="selected-plan-heading">
+                  <div>
+                    <h2>{{ selectedPlan.topic || "學習計劃" }}</h2>
+                    <small>{{
+                      formatPlanDate(
+                        selectedPlan.updatedAt || selectedPlan.created_at
+                      )
+                    }}</small>
+                  </div>
+                  <div class="plan-detail-actions">
+                    <router-link
+                      class="map-link-button"
+                      :to="{
+                        name: 'LearningMapPage',
+                        query: {
+                          planId:
+                            selectedPlan._id || selectedPlan.id || undefined,
+                        },
+                      }"
+                    >
+                      查看學習地圖
+                    </router-link>
+                    <button
+                      class="delete-plan-button"
+                      type="button"
+                      :disabled="isDeletingPlan"
+                      @click="requestDeletePlan(selectedPlan)"
+                    >
+                      {{ isDeletingPlan ? "刪除中" : "刪除計劃" }}
+                    </button>
+                  </div>
+                </header>
+                <p v-if="deleteError" class="delete-plan-error" role="alert">
+                  {{ deleteError }}
+                </p>
+                <div
+                  class="selected-plan-result"
+                  @click="
+                    handleMaterialClick(
+                      $event,
+                      selectedPlan.topic,
+                      selectedPlan._id || selectedPlan.id
+                    )
+                  "
                 >
-                <span class="check-mark" aria-hidden="true">✓</span>
-              </button>
-            </div>
-          </template>
-
-          <template v-else-if="currentStep === 2">
-            <h2>{{ currentQuestion.title }}</h2>
-            <p class="question-hint">{{ currentQuestion.hint }}</p>
-            <div class="options-list">
-              <button
-                v-for="level in experienceLevels"
-                :key="level.value"
-                class="option-card list-card"
-                :class="{ chosen: answers.experience === level.value }"
-                type="button"
-                :aria-pressed="answers.experience === level.value"
-                @click="answers.experience = level.value"
-              >
-                <span class="option-copy"
-                  ><strong>{{ level.label }}</strong
-                  ><small>{{ level.description }}</small></span
-                >
-                <span class="radio-mark" aria-hidden="true"><span></span></span>
-              </button>
-            </div>
-          </template>
-
-          <template v-else-if="currentStep === 3">
-            <h2>{{ currentQuestion.title }}</h2>
-            <p class="question-hint">{{ currentQuestion.hint }}</p>
-            <div class="options-grid goal-options">
-              <button
-                v-for="goal in goals"
-                :key="goal.value"
-                class="option-card goal-card"
-                :class="{ chosen: answers.goals.includes(goal.value) }"
-                type="button"
-                :aria-pressed="answers.goals.includes(goal.value)"
-                @click="toggleSelection('goals', goal.value)"
-              >
-                <span class="option-copy"
-                  ><strong>{{ goal.label }}</strong
-                  ><small>{{ goal.description }}</small></span
-                >
-                <span class="check-mark" aria-hidden="true">✓</span>
-              </button>
-            </div>
-            <label class="optional-input">
-              <div
-                class="topic-input-wrap"
-                :class="{ selected: Boolean(answers.customGoal) }"
-              >
-                <input
-                  v-model.trim="answers.customGoal"
-                  type="text"
-                  :placeholder="currentQuestion.customPlaceholder"
-                />
+                  <div
+                    class="response-markdown"
+                    v-html="selectedPlanHtml"
+                  ></div>
+                </div>
+              </template>
+              <div v-else class="empty-plan-detail">
+                <i class="fa-solid fa-bars-staggered"></i>
+                <h2>先建立一份學習計畫</h2>
               </div>
-            </label>
-          </template>
-
-          <template v-else-if="currentStep === 4">
-            <h2>{{ currentQuestion.title }}</h2>
-            <p class="question-hint">{{ currentQuestion.hint }}</p>
-            <div class="options-grid method-options">
-              <button
-                v-for="method in methods"
-                :key="method.value"
-                class="option-card method-card"
-                :class="{ chosen: answers.methods.includes(method.value) }"
-                type="button"
-                :aria-pressed="answers.methods.includes(method.value)"
-                @click="toggleSelection('methods', method.value)"
-              >
-                <span class="option-copy"
-                  ><strong>{{ method.label }}</strong
-                  ><small>{{ method.description }}</small></span
-                >
-                <span class="check-mark" aria-hidden="true">✓</span>
-              </button>
             </div>
-          </template>
-
-          <template v-else>
-            <h2>{{ currentQuestion.title }}</h2>
-            <p class="question-hint">{{ currentQuestion.hint }}</p>
-            <div class="options-list hours-options">
-              <button
-                v-for="time in weeklyHours"
-                :key="time.value"
-                class="option-card list-card time-card"
-                :class="{ chosen: answers.hours === time.value }"
-                type="button"
-                :aria-pressed="answers.hours === time.value"
-                @click="answers.hours = time.value"
-              >
-                <span class="option-copy"
-                  ><strong>{{ time.label }}</strong
-                  ><small>{{ time.description }}</small></span
-                >
-                <span class="radio-mark" aria-hidden="true"><span></span></span>
-              </button>
-            </div>
-          </template>
-        </div>
-
-        <div class="card-footer">
-          <button
-            class="back-button"
-            type="button"
-            :disabled="currentStep === 1"
-            @click="previousStep"
-          >
-            上一步
-          </button>
-          <button
-            class="next-button"
-            type="button"
-            :disabled="!canContinue || isSubmitting"
-            @click="nextStep"
-          >
-            {{
-              isSubmitting
-                ? "AI 分析中"
-                : currentStep === 5
-                ? "送出並分析"
-                : "繼續"
-            }}
-          </button>
-        </div>
+          </Transition>
+        </section>
       </section>
 
-      <aside class="response-card" aria-live="polite" :aria-busy="isSubmitting">
-        <div class="response-heading">
-          <div>
-            <h2>AI 分析結果</h2>
+      <section
+        v-else
+        key="plan-create"
+        class="planner-layout"
+        aria-label="建立個人學習計畫"
+      >
+        <section
+          class="question-card"
+          aria-live="polite"
+          :aria-busy="isSubmitting"
+        >
+          <div class="progress-track" aria-label="問卷進度">
+            <span :style="{ width: `${(currentStep / 5) * 100}%` }"></span>
           </div>
-          <span class="response-status">{{
-            agentResult ? "已完成" : isSubmitting ? "分析中" : "未建立"
-          }}</span>
-        </div>
 
-        <div v-if="isSubmitting" class="response-empty">
-          <span class="empty-symbol loading-spinner" aria-hidden="true"></span>
-          <h3>正在整理你的學習規劃</h3>
-        </div>
-        <div
-          v-else-if="submitError"
-          class="response-empty response-error"
-          role="alert"
-        >
-          <span class="empty-symbol" aria-hidden="true">!</span>
-          <h3>暫時無法取得回應</h3>
-          <p>{{ submitError }}</p>
-        </div>
-        <div
-          v-else-if="agentResult"
-          class="response-result"
-          @click="handleMaterialClick"
-        >
-          <div class="response-markdown" v-html="agentMarkdownHtml"></div>
-        </div>
-        <div v-else class="response-empty">
-          <span class="empty-symbol" aria-hidden="true">
-            <i class="fa-solid fa-feather"></i>
-          </span>
-          <h3>尚未建立 AI 回應</h3>
-        </div>
+          <Transition name="question-step" mode="out-in">
+            <div :key="currentStep" class="question-content">
+              <template v-if="currentStep === 1">
+                <h2>{{ currentQuestion.title }}</h2>
+                <p class="question-hint">{{ currentQuestion.hint }}</p>
+                <div
+                  class="topic-input-wrap"
+                  :class="{ selected: answers.topicType === 'custom' }"
+                >
+                  <input
+                    v-model.trim="answers.customTopic"
+                    type="text"
+                    :placeholder="currentQuestion.inputPlaceholder"
+                    :aria-label="currentQuestion.inputLabel"
+                    @focus="answers.topicType = 'custom'"
+                  />
+                </div>
+                <div class="options-grid topic-options">
+                  <button
+                    v-for="topic in topics"
+                    :key="topic.value"
+                    class="option-card topic-card"
+                    :class="{ chosen: answers.topicType === topic.value }"
+                    type="button"
+                    :aria-pressed="answers.topicType === topic.value"
+                    @click="selectTopic(topic.value)"
+                  >
+                    <span class="option-copy"
+                      ><strong>{{ topic.label }}</strong
+                      ><small>{{ topic.description }}</small></span
+                    >
+                    <span class="check-mark" aria-hidden="true">✓</span>
+                  </button>
+                </div>
+              </template>
 
-        <router-link
-          v-if="agentResult && !isSubmitting"
-          class="map-link-button"
-          to="/learning-map"
+              <template v-else-if="currentStep === 2">
+                <h2>{{ currentQuestion.title }}</h2>
+                <p class="question-hint">{{ currentQuestion.hint }}</p>
+                <div class="options-list">
+                  <button
+                    v-for="level in experienceLevels"
+                    :key="level.value"
+                    class="option-card list-card"
+                    :class="{ chosen: answers.experience === level.value }"
+                    type="button"
+                    :aria-pressed="answers.experience === level.value"
+                    @click="answers.experience = level.value"
+                  >
+                    <span class="option-copy"
+                      ><strong>{{ level.label }}</strong
+                      ><small>{{ level.description }}</small></span
+                    >
+                    <span class="radio-mark" aria-hidden="true"
+                      ><span></span
+                    ></span>
+                  </button>
+                </div>
+              </template>
+
+              <template v-else-if="currentStep === 3">
+                <h2>{{ currentQuestion.title }}</h2>
+                <p class="question-hint">{{ currentQuestion.hint }}</p>
+                <div class="options-grid goal-options">
+                  <button
+                    v-for="goal in goals"
+                    :key="goal.value"
+                    class="option-card goal-card"
+                    :class="{ chosen: answers.goals.includes(goal.value) }"
+                    type="button"
+                    :aria-pressed="answers.goals.includes(goal.value)"
+                    @click="toggleSelection('goals', goal.value)"
+                  >
+                    <span class="option-copy"
+                      ><strong>{{ goal.label }}</strong
+                      ><small>{{ goal.description }}</small></span
+                    >
+                    <span class="check-mark" aria-hidden="true">✓</span>
+                  </button>
+                </div>
+                <label class="optional-input">
+                  <div
+                    class="topic-input-wrap"
+                    :class="{ selected: Boolean(answers.customGoal) }"
+                  >
+                    <input
+                      v-model.trim="answers.customGoal"
+                      type="text"
+                      :placeholder="currentQuestion.customPlaceholder"
+                    />
+                  </div>
+                </label>
+              </template>
+
+              <template v-else-if="currentStep === 4">
+                <h2>{{ currentQuestion.title }}</h2>
+                <p class="question-hint">{{ currentQuestion.hint }}</p>
+                <div class="options-grid method-options">
+                  <button
+                    v-for="method in methods"
+                    :key="method.value"
+                    class="option-card method-card"
+                    :class="{ chosen: answers.methods.includes(method.value) }"
+                    type="button"
+                    :aria-pressed="answers.methods.includes(method.value)"
+                    @click="toggleSelection('methods', method.value)"
+                  >
+                    <span class="option-copy"
+                      ><strong>{{ method.label }}</strong
+                      ><small>{{ method.description }}</small></span
+                    >
+                    <span class="check-mark" aria-hidden="true">✓</span>
+                  </button>
+                </div>
+              </template>
+
+              <template v-else>
+                <h2>{{ currentQuestion.title }}</h2>
+                <p class="question-hint">{{ currentQuestion.hint }}</p>
+                <div class="options-list hours-options">
+                  <button
+                    v-for="time in weeklyHours"
+                    :key="time.value"
+                    class="option-card list-card time-card"
+                    :class="{ chosen: answers.hours === time.value }"
+                    type="button"
+                    :aria-pressed="answers.hours === time.value"
+                    @click="answers.hours = time.value"
+                  >
+                    <span class="option-copy"
+                      ><strong>{{ time.label }}</strong
+                      ><small>{{ time.description }}</small></span
+                    >
+                    <span class="radio-mark" aria-hidden="true"
+                      ><span></span
+                    ></span>
+                  </button>
+                </div>
+              </template>
+            </div>
+          </Transition>
+
+          <div class="card-footer">
+            <button
+              class="back-button"
+              type="button"
+              :disabled="currentStep === 1"
+              @click="previousStep"
+            >
+              上一步
+            </button>
+            <button
+              class="next-button"
+              type="button"
+              :disabled="!canContinue || isSubmitting"
+              @click="nextStep"
+            >
+              {{
+                isSubmitting
+                  ? "AI 分析中"
+                  : currentStep === 5
+                  ? "送出並分析"
+                  : "繼續"
+              }}
+            </button>
+          </div>
+        </section>
+
+        <aside
+          class="response-card"
+          aria-live="polite"
+          :aria-busy="isSubmitting"
         >
-          查看學習地圖
-        </router-link>
-      </aside>
-    </section>
+          <div class="response-heading">
+            <div>
+              <h2>AI 分析結果</h2>
+            </div>
+            <span class="response-status">{{
+              agentResult ? "已完成" : isSubmitting ? "分析中" : "未建立"
+            }}</span>
+          </div>
+
+          <div v-if="isSubmitting" class="response-empty">
+            <span
+              class="empty-symbol loading-spinner"
+              aria-hidden="true"
+            ></span>
+            <h3>正在整理你的學習規劃</h3>
+          </div>
+          <div
+            v-else-if="submitError"
+            class="response-empty response-error"
+            role="alert"
+          >
+            <span class="empty-symbol" aria-hidden="true">!</span>
+            <h3>暫時無法取得回應</h3>
+            <p>{{ submitError }}</p>
+          </div>
+          <div
+            v-else-if="agentResult"
+            class="response-result"
+            @click="handleMaterialClick"
+          >
+            <div class="response-markdown" v-html="agentMarkdownHtml"></div>
+          </div>
+          <div v-else class="response-empty">
+            <span class="empty-symbol" aria-hidden="true">
+              <i class="fa-solid fa-feather"></i>
+            </span>
+            <h3>尚未建立 AI 回應</h3>
+          </div>
+
+          <router-link
+            v-if="agentResult && !isSubmitting"
+            class="map-link-button"
+            to="/learning-map"
+          >
+            查看學習地圖
+          </router-link>
+        </aside>
+      </section>
+    </Transition>
 
     <ConfirmDialog
       :visible="Boolean(deleteConfirmPlan)"
@@ -1347,6 +1377,7 @@ export default {
   background: #354d65;
   font-size: 11px;
   letter-spacing: 0.04em;
+  transition: all 0.3s ease;
 }
 .next-button:hover:not(:disabled) {
   background: #284837;
@@ -1880,7 +1911,6 @@ input:focus-visible {
 
 .response-error .empty-symbol {
   color: #a36c70;
-  background: #f4e6e3;
 }
 
 .response-result {
@@ -2150,7 +2180,9 @@ input:focus-visible {
 }
 
 .next-button:hover:not(:disabled) {
-  background: #263b50;
+  transform: translateY(-2px);
+  background: #bad1e8;
+  color: #272b32;
 }
 
 button:focus-visible,
@@ -2359,12 +2391,13 @@ input:focus-visible {
   font-size: 11px;
   font-weight: 700;
   text-decoration: none;
-  transition: background 0.18s ease, transform 0.18s ease;
+  transition: all 0.3s ease;
 }
 
 .map-link-button:hover {
-  transform: translateY(-1px);
-  background: #263b50;
+  transform: translateY(-2px);
+  background: #bad1e8;
+  color: #272b32;
 }
 
 .map-link-button:focus-visible {
@@ -2413,13 +2446,13 @@ input:focus-visible {
   box-shadow: 0 8px 22px rgba(38, 59, 80, 0.24);
   font-size: 20px;
   cursor: pointer;
-  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  transition: all 0.3s ease;
 }
 
 .plan-floating-action:hover:not(:disabled) {
   transform: translateY(-2px);
-  background: #263b50;
-  box-shadow: 0 11px 26px rgba(38, 59, 80, 0.3);
+  background: #bad1e8;
+  color: #272b32;
 }
 
 .plan-floating-action:focus-visible {
@@ -2430,6 +2463,78 @@ input:focus-visible {
 .plan-floating-action:disabled {
   cursor: wait;
   opacity: 0.65;
+}
+
+.plan-mode-enter-active,
+.plan-mode-leave-active {
+  transition: opacity 0.36s ease, transform 0.36s ease;
+}
+
+.plan-mode-enter-from {
+  transform: translateY(14px) scale(0.99);
+  opacity: 0;
+}
+
+.plan-mode-leave-to {
+  transform: translateY(-8px) scale(0.99);
+  opacity: 0;
+}
+
+.question-step-enter-active,
+.question-step-leave-active {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.question-step-enter-from {
+  transform: translateX(20px);
+  opacity: 0;
+}
+
+.question-step-leave-to {
+  transform: translateX(-16px);
+  opacity: 0;
+}
+
+.plan-detail-content {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.plan-detail-enter-active,
+.plan-detail-leave-active {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.plan-detail-enter-from {
+  transform: translateX(18px);
+  opacity: 0;
+}
+
+.plan-detail-leave-to {
+  transform: translateX(-14px);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-mode-enter-active,
+  .plan-mode-leave-active,
+  .question-step-enter-active,
+  .question-step-leave-active,
+  .plan-detail-enter-active,
+  .plan-detail-leave-active {
+    transition: none;
+  }
+
+  .plan-mode-enter-from,
+  .plan-mode-leave-to,
+  .question-step-enter-from,
+  .question-step-leave-to,
+  .plan-detail-enter-from,
+  .plan-detail-leave-to {
+    transform: none;
+  }
 }
 
 .plan-heading p {
@@ -2543,18 +2648,17 @@ input:focus-visible {
   padding: 10px 8px;
   border: 1px solid transparent;
   border-radius: 11px;
-  color: #555d63;
   background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .plan-index-item:hover,
 .plan-index-item.selected {
-  border-color: #d8e0e5;
   color: #354d65;
-  background: #edf1f3;
+  background: #f6f1e6;
 }
 
 .plan-index-icon {
@@ -2563,9 +2667,7 @@ input:focus-visible {
   height: 32px;
   flex: 0 0 32px;
   place-items: center;
-  border-radius: 10px;
-  color: #526a84;
-  background: #e8edf1;
+  color: #272b32;
   font-size: 12px;
 }
 
@@ -2585,12 +2687,13 @@ input:focus-visible {
 }
 
 .plan-index-copy strong {
-  font-size: 11px;
+  color: #272b32;
+  font-size: 14px;
 }
 
 .plan-index-copy small {
-  color: #929895;
-  font-size: 9px;
+  color: #272b32;
+  font-size: 10px;
 }
 
 .plan-index-chevron {
@@ -2683,19 +2786,22 @@ input:focus-visible {
 .delete-plan-button {
   min-height: 36px;
   padding: 0 12px;
-  border: 1px solid #ead4cf;
+  border: 1px solid #a73533;
   border-radius: 10px;
-  color: #995c52;
-  background: #fff8f6;
+  color: #fff;
+  background: #a73533;
   font: inherit;
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .delete-plan-button:hover:not(:disabled) {
-  color: #fffdf8;
-  background: #995c52;
+  transform: translateY(-2px);
+  color: #a73533;
+  background: #e0a2a1;
+  border: 1px solid #e0a2a1;
 }
 
 .delete-plan-button:disabled {

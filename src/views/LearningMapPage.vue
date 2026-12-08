@@ -28,59 +28,62 @@
         </button>
       </aside>
 
-      <section
-        v-if="plan && plan.result"
-        class="map-panel"
-        aria-label="AI 學習路徑流程圖"
-      >
-        <div class="map-toolbar">
-          <div class="map-hint">
-            {{ plan.topic || "學習路線" }} · 拖曳節點或畫布移動・使用滾輪縮放
+      <Transition name="map-plan" mode="out-in">
+        <section
+          v-if="plan && plan.result"
+          :key="planKey(plan)"
+          class="map-panel"
+          aria-label="AI 學習路徑流程圖"
+        >
+          <div class="map-toolbar">
+            <div class="map-hint">
+              {{ plan.topic || "學習路線" }} · 拖曳節點或畫布移動・使用滾輪縮放
+            </div>
+            <button class="fit-button" type="button" @click="fitMap">
+              置中地圖
+            </button>
           </div>
-          <button class="fit-button" type="button" @click="fitMap">
-            置中地圖
-          </button>
-        </div>
 
-        <div class="flow-canvas">
-          <VueFlow
-            v-model:nodes="nodes"
-            v-model:edges="edges"
-            :fit-view-on-init="true"
-            :nodes-connectable="false"
-            :elements-selectable="false"
-            :min-zoom="0.1"
-            :max-zoom="1.5"
-            :default-edge-options="{ type: 'smoothstep', animated: false }"
-            aria-label="學習地圖，可拖曳探索各階段"
-          >
-            <template #node-topic="{ data }">
-              <div class="map-node topic-node">
-                <Handle type="source" :position="Position.Right" />
-                <strong>{{ data.label }}</strong>
-              </div>
-            </template>
-            <template #node-stage="{ data }">
-              <div class="map-node stage-node">
-                <Handle type="target" :position="Position.Left" />
-                <Handle type="source" :position="Position.Right" />
-                <span class="stage-number">{{ data.number }}</span>
-                <div class="stage-copy">
+          <div class="flow-canvas">
+            <VueFlow
+              v-model:nodes="nodes"
+              v-model:edges="edges"
+              :fit-view-on-init="true"
+              :nodes-connectable="false"
+              :elements-selectable="false"
+              :min-zoom="0.1"
+              :max-zoom="1.5"
+              :default-edge-options="{ type: 'smoothstep', animated: false }"
+              aria-label="學習地圖，可拖曳探索各階段"
+            >
+              <template #node-topic="{ data }">
+                <div class="map-node topic-node">
+                  <Handle type="source" :position="Position.Right" />
                   <strong>{{ data.label }}</strong>
-                  <small>{{ data.duration || data.summary }}</small>
                 </div>
-              </div>
-            </template>
-            <template #node-lesson="{ data }">
-              <div class="map-node lesson-node">
-                <Handle type="target" :position="Position.Left" />
-                <span class="lesson-dot" aria-hidden="true">✓</span>
-                <span>{{ data.label }}</span>
-              </div>
-            </template>
-          </VueFlow>
-        </div>
-      </section>
+              </template>
+              <template #node-stage="{ data }">
+                <div class="map-node stage-node">
+                  <Handle type="target" :position="Position.Left" />
+                  <Handle type="source" :position="Position.Right" />
+                  <span class="stage-number">{{ data.number }}</span>
+                  <div class="stage-copy">
+                    <strong>{{ data.label }}</strong>
+                    <small>{{ data.duration || data.summary }}</small>
+                  </div>
+                </div>
+              </template>
+              <template #node-lesson="{ data }">
+                <div class="map-node lesson-node">
+                  <Handle type="target" :position="Position.Left" />
+                  <span class="lesson-dot" aria-hidden="true">✓</span>
+                  <span>{{ data.label }}</span>
+                </div>
+              </template>
+            </VueFlow>
+          </div>
+        </section>
+      </Transition>
     </section>
   </main>
 </template>
@@ -509,6 +512,21 @@ export default {
   box-shadow: 0 12px 34px rgba(47, 50, 53, 0.06);
 }
 
+.map-plan-enter-active,
+.map-plan-leave-active {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.map-plan-enter-from {
+  transform: translateX(18px);
+  opacity: 0;
+}
+
+.map-plan-leave-to {
+  transform: translateX(-14px);
+  opacity: 0;
+}
+
 .map-toolbar {
   display: flex;
   min-height: 53px;
@@ -813,13 +831,13 @@ export default {
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .map-plan-item:hover,
 .map-plan-item.selected {
-  border-color: #d8e0e5;
   color: #354d65;
-  background: #edf1f3;
+  background: #f6f1e6;
 }
 
 .map-plan-icon {
@@ -829,8 +847,7 @@ export default {
   flex: 0 0 30px;
   place-items: center;
   border-radius: 9px;
-  color: #526a84;
-  background: #e8edf1;
+  color: #272b32;
   font-size: 11px;
 }
 
@@ -850,18 +867,31 @@ export default {
 }
 
 .map-plan-copy strong {
-  font-size: 10px;
+  color: #272b32;
+  font-size: 14px;
 }
 
 .map-plan-copy small {
-  color: #929895;
-  font-size: 8px;
+  color: #272b32;
+  font-size: 10px;
 }
 
 .map-toolbar .map-hint {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-plan-enter-active,
+  .map-plan-leave-active {
+    transition: none;
+  }
+
+  .map-plan-enter-from,
+  .map-plan-leave-to {
+    transform: none;
+  }
 }
 
 @media (max-width: 760px) {

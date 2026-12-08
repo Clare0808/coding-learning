@@ -81,7 +81,11 @@
     </aside>
 
     <div class="app-content">
-      <router-view />
+      <router-view v-slot="{ Component, route }">
+        <Transition name="view" mode="out-in" appear>
+          <component :is="Component" :key="route.path" />
+        </Transition>
+      </router-view>
     </div>
 
     <Transition name="toast-slide">
@@ -362,8 +366,9 @@ body {
   display: flex;
   flex-direction: column;
   padding: 27px 17px 22px;
-  border-right: 1px solid #e5dfd4;
-  background: #f1eee5;
+  border: 1px solid #e5dfd4;
+  color: #fffdf8;
+  background: #354d65;
 }
 
 .brand {
@@ -371,7 +376,7 @@ body {
   align-items: center;
   gap: 11px;
   padding: 1px 9px 31px;
-  color: #272b32;
+  color: #fffdf8;
   text-decoration: none;
 }
 
@@ -382,8 +387,8 @@ body {
   flex: 0 0 38px;
   place-items: center;
   border-radius: 13px;
-  color: #fffdf8;
-  background: #526a84;
+  color: #354d65;
+  background: #bad1e8;
   box-shadow: 0 5px 12px rgba(82, 106, 132, 0.2);
   font-size: 17px;
   font-weight: 700;
@@ -402,7 +407,7 @@ body {
 }
 
 .brand-copy small {
-  color: #a0a49f;
+  color: #fffdf8;
   font-size: 8px;
   letter-spacing: 0.13em;
   white-space: nowrap;
@@ -411,7 +416,7 @@ body {
 .nav-label {
   margin: 0 0 9px;
   padding: 0 12px;
-  color: #a1a59f;
+  color: #fffdf8;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.11em;
@@ -429,18 +434,21 @@ body {
 
 .sidebar-auth,
 .sidebar-user {
-  padding: 13px 11px;
+  padding-bottom: 10px;
   border-radius: 14px;
 }
 
 .sidebar-google-button {
+  width: 200px;
   min-height: 40px;
+  margin-left: -18px;
+  overflow: visible;
 }
 
 .sidebar-auth small {
   display: block;
   margin-top: 7px;
-  color: #9a5c4f;
+  color: #fffdf8;
   font-size: 9px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -475,12 +483,12 @@ body {
 }
 
 .sidebar-user-copy strong {
-  color: #354d65;
+  color: #fffdf8;
   font-size: 11px;
 }
 
 .sidebar-user-copy small {
-  color: #818780;
+  color: #fffdf8;
   font-size: 9px;
 }
 
@@ -490,14 +498,15 @@ body {
   flex: 0 0 28px;
   border: 0;
   border-radius: 8px;
-  color: #272b32;
+  color: #fffdf8;
   background: transparent;
   font-size: 15px;
   cursor: pointer;
+  transition: all 0.3s ease;
 }
 
 .sidebar-user button:hover {
-  color: #354d65;
+  color: #bad1e8;
 }
 
 .nav-item {
@@ -507,21 +516,21 @@ body {
   gap: 12px;
   padding: 0 12px;
   border-radius: 12px;
-  color: #69716b;
+  color: #fffdf8;
   font-size: 13px;
   font-weight: 550;
   text-decoration: none;
-  transition: color 0.18s ease, background 0.18s ease;
+  transition: all 0.3s ease;
 }
 
 .nav-item:hover {
   color: #354d65;
-  background: #e9edf1;
+  background: #bad1e8;
 }
 
 .nav-item.active {
-  color: #354d65;
-  background: #e9edf1;
+  background: #bad1e8;
+  color: #272b32;
   font-weight: 700;
 }
 
@@ -611,6 +620,21 @@ body {
   opacity: 0;
 }
 
+.view-enter-active,
+.view-leave-active {
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+
+.view-enter-from {
+  transform: translateX(24px);
+  opacity: 0;
+}
+
+.view-leave-to {
+  transform: translateX(-18px);
+  opacity: 0;
+}
+
 @media (max-width: 760px) {
   #app {
     height: 100dvh;
@@ -674,6 +698,11 @@ body {
     padding: 7px 9px;
   }
 
+  .sidebar-google-button {
+    max-width: 100%;
+    margin-left: 0;
+  }
+
   .sidebar-auth small {
     margin: 5px 0 0;
   }
@@ -726,6 +755,22 @@ body {
 
   .nav-item {
     width: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter-active,
+  .view-leave-active,
+  .toast-slide-enter-active,
+  .toast-slide-leave-active {
+    transition: none;
+  }
+
+  .view-enter-from,
+  .view-leave-to,
+  .toast-slide-enter-from,
+  .toast-slide-leave-to {
+    transform: none;
   }
 }
 </style>

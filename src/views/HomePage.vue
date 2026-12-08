@@ -17,42 +17,29 @@
     <section class="home-panels" aria-label="個人學習資料">
       <article class="dashboard-panel">
         <div class="panel-heading">
-          <span class="panel-icon progress-icon" aria-hidden="true">◷</span>
           <div>
             <h2>我的課程</h2>
           </div>
-          <span class="status-pill">{{
-            authUser ? `${courses.length} 門` : "未登入"
-          }}</span>
         </div>
 
-        <div v-if="!authUser || !courses.length" class="empty-state">
-          <span class="empty-symbol" aria-hidden="true">⌁</span>
-          <h3>{{ authUser ? "目前沒有課程資料" : "登入後查看你的課程" }}</h3>
+        <div v-if="!authUser || !learningPlans.length" class="empty-state">
+          <i class="fa-solid fa-bars-staggered"></i>
+          <h3>
+            {{ authUser ? "建立學習計劃後會顯示於此" : "登入後查看你的課程" }}
+          </h3>
         </div>
         <div v-else class="data-list">
           <article
-            v-for="(course, index) in courses"
-            :key="course._id || course.id || index"
+            v-for="(plan, index) in learningPlans"
+            :key="plan._id || plan.id || index"
             class="data-row"
           >
             <span class="row-marker" aria-hidden="true">{{
               String(index + 1).padStart(2, "0")
             }}</span>
             <div>
-              <strong>{{
-                course.title ||
-                course.name ||
-                course.courseName ||
-                course.topic ||
-                "未命名課程"
-              }}</strong>
-              <small>{{
-                course.status ||
-                course.description ||
-                course.progressLabel ||
-                "已同步課程資料"
-              }}</small>
+              <strong>{{ plan.topic || "未命名課程" }}</strong>
+              <small>學習計劃</small>
             </div>
           </article>
         </div>
@@ -60,17 +47,13 @@
 
       <article class="dashboard-panel">
         <div class="panel-heading">
-          <span class="panel-icon materials-icon" aria-hidden="true">▤</span>
           <div>
             <h2>學習記錄</h2>
           </div>
-          <span class="status-pill">{{
-            authUser ? `${records.length + achievements.length} 筆` : "未登入"
-          }}</span>
         </div>
 
         <div v-if="!authUser" class="empty-state">
-          <span class="empty-symbol" aria-hidden="true">✧</span>
+          <i class="fa-solid fa-bars-staggered"></i>
           <h3>登入後載入個人記錄</h3>
         </div>
         <template v-else>
@@ -83,38 +66,33 @@
               <strong>{{ achievements.length }}</strong
               ><span>教材成就</span>
             </div>
-            <div>
-              <strong>{{ records.length }}</strong
-              ><span>其他記錄</span>
-            </div>
           </div>
-          <div v-if="recentRecords.length" class="data-list recent-records">
+          <div
+            v-if="recentAchievements.length"
+            class="data-list recent-records"
+          >
             <article
-              v-for="(record, index) in recentRecords"
-              :key="record._id || record.id || index"
+              v-for="(achievement, index) in recentAchievements"
+              :key="achievement._id || achievement.id || index"
               class="record-row"
             >
               <span class="record-dot" aria-hidden="true"></span>
               <div>
                 <strong>{{
-                  record.title ||
-                  record.name ||
-                  record.topic ||
-                  record.type ||
-                  "學習記錄"
+                  achievement.title || achievement.name || "教材成就"
                 }}</strong>
                 <small>{{
                   formatDate(
-                    record.completedAt ||
-                      record.updatedAt ||
-                      record.created_at ||
-                      record.createdAt
+                    achievement.completedAt ||
+                      achievement.updatedAt ||
+                      achievement.created_at ||
+                      achievement.createdAt
                   )
                 }}</small>
               </div>
             </article>
           </div>
-          <p v-else class="no-records">目前尚無學習記錄。</p>
+          <p v-else class="no-records">目前尚無教材成就記錄。</p>
         </template>
       </article>
     </section>
@@ -133,13 +111,11 @@ export default {
   setup() {
     const store = useStore();
     const authUser = computed(() => store.state.auth.user);
-    const courses = computed(() => store.state.courses);
-    const records = computed(() => store.state.records);
     const learningPlans = computed(() => store.state.learningPlans);
     const achievements = computed(() => store.state.achievements);
     const syncError = computed(() => store.state.syncError);
-    const recentRecords = computed(() =>
-      [...achievements.value, ...records.value]
+    const recentAchievements = computed(() =>
+      [...achievements.value]
         .sort((a, b) => {
           const aDate = new Date(
             a.completedAt || a.updatedAt || a.created_at || 0
@@ -162,12 +138,10 @@ export default {
 
     return {
       authUser,
-      courses,
-      records,
       learningPlans,
       achievements,
       syncError,
-      recentRecords,
+      recentAchievements,
       formatDate,
     };
   },
@@ -362,8 +336,8 @@ $gold: #b9955d;
 }
 
 .empty-state h3 {
-  margin: 14px 0 0;
-  font-size: 14px;
+  margin: 15px 0 0;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -372,6 +346,11 @@ $gold: #b9955d;
   color: $muted;
   font-size: 11px;
   line-height: 1.7;
+}
+
+.empty-state i {
+  font-size: 36px;
+  color: #272b32;
 }
 
 .data-list {
@@ -432,7 +411,7 @@ $gold: #b9955d;
 
 .record-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 18px;
   padding: 12px 0;
@@ -469,9 +448,9 @@ $gold: #b9955d;
   background: $gold;
 }
 .no-records {
-  margin: 14px 0 0;
+  margin-top: 30px;
   color: $muted;
-  font-size: 10px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -480,6 +459,65 @@ $gold: #b9955d;
   margin: 12px auto 0;
   color: #9a5c4f;
   font-size: 10px;
+}
+
+.welcome-banner,
+.dashboard-panel {
+  animation: home-rise-in 0.5s ease both;
+}
+
+.dashboard-panel:nth-child(1) {
+  animation-delay: 0.08s;
+}
+
+.dashboard-panel:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.data-row,
+.record-row {
+  animation: home-rise-in 0.38s ease both;
+}
+
+.data-row:nth-child(1),
+.record-row:nth-child(1) {
+  animation-delay: 0.18s;
+}
+
+.data-row:nth-child(2),
+.record-row:nth-child(2) {
+  animation-delay: 0.24s;
+}
+
+.data-row:nth-child(3),
+.record-row:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.data-row:nth-child(4),
+.record-row:nth-child(4) {
+  animation-delay: 0.36s;
+}
+
+@keyframes home-rise-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-banner,
+  .dashboard-panel,
+  .data-row,
+  .record-row {
+    animation: none;
+  }
 }
 
 @media (max-width: 700px) {
