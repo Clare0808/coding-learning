@@ -1,12 +1,16 @@
 <template>
   <main class="achievements-page" :class="{ 'empty-state': !plans.length }">
-    <section v-if="!plans.length" class="empty-map-card">
+    <section
+      v-if="!plans.length"
+      data-guide="achievement-content"
+      class="empty-map-card"
+    >
       <i class="fa-solid fa-trophy"></i>
       <h2>先建立一份學習計畫</h2>
     </section>
 
     <section v-else class="achievement-panel" aria-label="教材成就進度">
-      <div class="achievement-workspace">
+      <div class="achievement-workspace" data-guide="achievement-content">
         <nav class="achievement-plan-list" aria-label="學習計劃項目">
           <h3>我的學習計劃</h3>
           <button
@@ -770,6 +774,19 @@ export default {
   }
 }
 
+@media (max-width: 1000px) {
+  .achievement-panel {
+    flex: 0 0 auto;
+  }
+
+  .achievement-workspace {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 200px 200px 350px;
+    gap: 11px;
+  }
+}
+
 .achievement-detail .open-material {
   width: fit-content;
   min-height: 38px;
@@ -804,6 +821,12 @@ export default {
 }
 
 @media (max-width: 760px) {
+  .achievements-page {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
   .achievements-page.empty-state {
     padding: 18px 14px;
   }
@@ -843,6 +866,16 @@ export default {
     min-height: 300px;
     padding: 16px 12px;
   }
+  .achievement-plan-list {
+    max-height: 420px;
+  }
+  .achievement-material-list {
+    max-height: 280px;
+  }
+  .achievement-detail {
+    min-height: 220px;
+    padding: 17px;
+  }
   .material-item {
     flex-wrap: wrap;
     gap: 8px;
@@ -859,21 +892,7 @@ export default {
   }
 
   .achievement-workspace {
-    grid-template-columns: minmax(0, 1fr);
     gap: 11px;
-  }
-
-  .achievement-plan-list {
-    max-height: 210px;
-  }
-
-  .achievement-material-list {
-    max-height: 280px;
-  }
-
-  .achievement-detail {
-    min-height: 220px;
-    padding: 17px;
   }
 }
 </style>

@@ -1,12 +1,20 @@
 <template>
   <main class="learning-map-page">
-    <section v-if="!learningPlans.length" class="empty-map-card">
+    <section
+      v-if="!learningPlans.length"
+      data-guide="learning-map-content"
+      class="empty-map-card"
+    >
       <i class="fa-regular fa-map"></i>
       <h2>先建立一份學習計畫</h2>
     </section>
 
     <section v-else class="map-workspace">
-      <aside class="map-plan-index" aria-label="目前建立的學習計劃">
+      <aside
+        class="map-plan-index"
+        aria-label="目前建立的學習計劃"
+        :data-guide="plan && plan.result ? undefined : 'learning-map-content'"
+      >
         <h2>我的學習計劃</h2>
         <button
           v-for="item in learningPlans"
@@ -37,24 +45,25 @@
         >
           <div class="map-toolbar">
             <div class="map-hint">
-              {{ plan.topic || "學習路線" }} · 拖曳節點或畫布移動・使用滾輪縮放
+              {{ plan.topic || "學習路線" }} · 拖曳畫布移動・使用滾輪縮放
             </div>
             <button class="fit-button" type="button" @click="fitMap">
               置中地圖
             </button>
           </div>
 
-          <div class="flow-canvas">
+          <div class="flow-canvas" data-guide="learning-map-content">
             <VueFlow
               v-model:nodes="nodes"
               v-model:edges="edges"
               :fit-view-on-init="true"
+              :nodes-draggable="false"
               :nodes-connectable="false"
               :elements-selectable="false"
               :min-zoom="0.1"
               :max-zoom="1.5"
               :default-edge-options="{ type: 'smoothstep', animated: false }"
-              aria-label="學習地圖，可拖曳探索各階段"
+              aria-label="學習地圖，可拖曳畫布移動"
             >
               <template #node-topic="{ data }">
                 <div class="map-node topic-node">
@@ -772,7 +781,6 @@ export default {
     font-size: 21px;
   }
   .map-toolbar {
-    flex-wrap: wrap;
     gap: 6px 10px;
     padding: 8px 11px;
   }
@@ -784,6 +792,7 @@ export default {
   }
   .fit-button {
     margin-left: auto;
+    width: 100px;
   }
   .flow-canvas {
     min-height: 260px;
@@ -897,13 +906,13 @@ export default {
 @media (max-width: 760px) {
   .map-workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(350px, 1fr);
+    grid-template-rows: auto minmax(100px, 1fr);
     gap: 10px;
     overflow: visible;
   }
 
   .map-plan-index {
-    max-height: 185px;
+    max-height: 370px;
     padding: 10px 8px;
   }
 

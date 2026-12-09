@@ -1,6 +1,7 @@
 <template>
   <main class="page plan-page">
     <button
+      data-guide="plan-content"
       class="plan-floating-action"
       type="button"
       :aria-label="isCreating ? '返回學習計劃' : '建立學習計劃'"

@@ -2,11 +2,10 @@
   <main class="home-page">
     <header class="welcome-banner">
       <div class="welcome-content">
-        <p class="eyebrow">歡迎來到學習拾光</p>
         <h1>
           {{
             authUser
-              ? `歡迎回來，${authUser.name || "學習者"}`
+              ? `歡迎回來，${authUser?.name || "學習者"}`
               : "每一小步，都讓想學的事更靠近。"
           }}
         </h1>
@@ -15,13 +14,40 @@
     </header>
 
     <section class="home-panels" aria-label="個人學習資料">
-      <article class="dashboard-panel">
+      <article class="dashboard-panel streak-panel">
         <div class="panel-heading">
-          <div>
-            <h2>我的課程</h2>
+          <h2>連勝天數</h2>
+        </div>
+        <div v-if="!authUser" class="empty-state">
+          <i class="fa-solid fa-fire-flame-curved"></i>
+          <h3>登入後查看連勝天數</h3>
+        </div>
+        <div v-else id="home-streak" data-guide="streak" class="streak-value">
+          <strong>{{ currentStreak }}</strong>
+        </div>
+      </article>
+
+      <article class="dashboard-panel summary-panel">
+        <div v-if="!authUser" class="empty-state">
+          <i class="fa-solid fa-chart-simple"></i>
+          <h3>登入後載入個人記錄</h3>
+        </div>
+        <div v-else class="summary-stats">
+          <div class="summary-stat">
+            <span>學習計畫</span>
+            <strong>{{ learningPlans.length }}</strong>
+          </div>
+          <div class="summary-stat">
+            <span>教材成就</span>
+            <strong>{{ achievements.length }}</strong>
           </div>
         </div>
+      </article>
 
+      <article class="dashboard-panel courses-panel">
+        <div class="panel-heading">
+          <h2>我的課程</h2>
+        </div>
         <div v-if="!authUser || !learningPlans.length" class="empty-state">
           <i class="fa-solid fa-bars-staggered"></i>
           <h3>
@@ -45,55 +71,40 @@
         </div>
       </article>
 
-      <article class="dashboard-panel">
+      <article class="dashboard-panel achievements-panel">
         <div class="panel-heading">
-          <div>
-            <h2>學習記錄</h2>
-          </div>
+          <h2>教材成就</h2>
         </div>
-
         <div v-if="!authUser" class="empty-state">
-          <i class="fa-solid fa-bars-staggered"></i>
-          <h3>登入後載入個人記錄</h3>
+          <i class="fa-solid fa-trophy"></i>
+          <h3>登入後查看教材成就</h3>
         </div>
-        <template v-else>
-          <div class="record-summary">
-            <div>
-              <strong>{{ learningPlans.length }}</strong
-              ><span>學習計畫</span>
-            </div>
-            <div>
-              <strong>{{ achievements.length }}</strong
-              ><span>教材成就</span>
-            </div>
-          </div>
-          <div
-            v-if="recentAchievements.length"
-            class="data-list recent-records"
+        <div
+          v-else-if="recentAchievements.length"
+          class="data-list recent-records"
+        >
+          <article
+            v-for="(achievement, index) in recentAchievements"
+            :key="achievement._id || achievement.id || index"
+            class="record-row"
           >
-            <article
-              v-for="(achievement, index) in recentAchievements"
-              :key="achievement._id || achievement.id || index"
-              class="record-row"
-            >
-              <span class="record-dot" aria-hidden="true"></span>
-              <div>
-                <strong>{{
-                  achievement.title || achievement.name || "教材成就"
-                }}</strong>
-                <small>{{
-                  formatDate(
-                    achievement.completedAt ||
-                      achievement.updatedAt ||
-                      achievement.created_at ||
-                      achievement.createdAt
-                  )
-                }}</small>
-              </div>
-            </article>
-          </div>
-          <p v-else class="no-records">目前尚無教材成就記錄。</p>
-        </template>
+            <span class="record-dot" aria-hidden="true"></span>
+            <div>
+              <strong>{{
+                achievement?.title || achievement?.name || "教材成就"
+              }}</strong>
+              <small>{{
+                formatDate(
+                  achievement.completedAt ||
+                    achievement.updatedAt ||
+                    achievement.created_at ||
+                    achievement.createdAt
+                )
+              }}</small>
+            </div>
+          </article>
+        </div>
+        <p v-else class="no-records">目前尚無教材成就記錄。</p>
       </article>
     </section>
     <p v-if="authUser && syncError" class="sync-warning" role="status">
@@ -103,8 +114,64 @@
 </template>
 
 <script>
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useStore } from "vuex";
+
+const ACTIVITY_DATE_FIELDS = [
+  "learningDate",
+  "learning_date",
+  "recordDate",
+  "record_date",
+  "date",
+  "learnedAt",
+  "learningAt",
+  "completedAt",
+  "created_at",
+  "createdAt",
+  "timestamp",
+  "updatedAt",
+];
+
+function dayKey(value) {
+  if (typeof value === "string") {
+    const dateOnly = value.match(/^(\d{4}-\d{2}-\d{2})$/);
+    if (dateOnly) return dateOnly[1];
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function previousDay(key) {
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() - 1);
+  return dayKey(date);
+}
+
+function activityDay(item) {
+  for (const field of ACTIVITY_DATE_FIELDS) {
+    const key = dayKey(item?.[field]);
+    if (key) return key;
+  }
+  return "";
+}
+
+function countCurrentStreak(activeDays, today) {
+  let firstDay = today;
+  if (!activeDays.has(firstDay)) firstDay = previousDay(today);
+  if (!activeDays.has(firstDay)) return 0;
+
+  let count = 0;
+  while (activeDays.has(firstDay)) {
+    count += 1;
+    firstDay = previousDay(firstDay);
+  }
+  return count;
+}
 
 export default {
   name: "HomePage",
@@ -113,7 +180,21 @@ export default {
     const authUser = computed(() => store.state.auth.user);
     const learningPlans = computed(() => store.state.learningPlans);
     const achievements = computed(() => store.state.achievements);
+    const records = computed(() => store.state.records);
     const syncError = computed(() => store.state.syncError);
+    const today = ref(dayKey(new Date()));
+    const activeDays = computed(() => {
+      const days = new Set();
+      [...records.value, ...achievements.value].forEach((item) => {
+        const key = activityDay(item);
+        if (key) days.add(key);
+      });
+      return days;
+    });
+    const currentStreak = computed(() =>
+      countCurrentStreak(activeDays.value, today.value)
+    );
+    let dayRefreshTimer = null;
     const recentAchievements = computed(() =>
       [...achievements.value]
         .sort((a, b) => {
@@ -136,10 +217,18 @@ export default {
         : date.toLocaleDateString("zh-TW");
     };
 
+    onMounted(() => {
+      dayRefreshTimer = window.setInterval(() => {
+        today.value = dayKey(new Date());
+      }, 60000);
+    });
+    onBeforeUnmount(() => window.clearInterval(dayRefreshTimer));
+
     return {
       authUser,
       learningPlans,
       achievements,
+      currentStreak,
       syncError,
       recentAchievements,
       formatDate,
@@ -248,19 +337,124 @@ $gold: #b9955d;
 
 .home-panels {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-areas:
+    "streak streak summary summary summary summary"
+    "courses courses courses achievements achievements achievements";
+  grid-template-rows: minmax(124px, auto) minmax(194px, auto);
   gap: 18px;
   max-width: 1250px;
   margin: 0 auto;
 }
 
 .dashboard-panel {
-  min-height: 310px;
+  min-height: 345px;
   padding: 21px;
   border: 1px solid $line;
   border-radius: 17px;
   background: $paper;
   box-shadow: 0 12px 34px rgba(47, 50, 53, 0.06);
+}
+
+.streak-panel {
+  grid-area: streak;
+  display: flex;
+  min-height: 124px;
+  flex-direction: column;
+}
+
+.summary-panel {
+  grid-area: summary;
+  min-height: 124px;
+}
+
+.courses-panel {
+  grid-area: courses;
+}
+
+.achievements-panel {
+  grid-area: achievements;
+}
+
+.streak-panel .panel-heading h2 {
+  font-size: 14px;
+}
+
+.streak-value {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+.streak-value strong {
+  color: $accent-dark;
+  font-size: 36px;
+  line-height: 1.2;
+}
+
+.streak-panel .empty-state {
+  min-height: 0;
+  flex: 1 1 auto;
+  margin-top: 8px;
+  padding: 0;
+  border-top: 0;
+}
+
+.summary-stats {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.summary-stat {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  padding: 0 14px;
+  text-align: center;
+}
+
+.summary-stat + .summary-stat {
+  border-left: 1px solid $line;
+}
+
+.summary-stat span {
+  width: 100%;
+  padding-bottom: 7px;
+  border-bottom: 1px solid $line;
+  color: #929895;
+  font-size: 14px;
+  color: #272b32;
+  font-weight: 750;
+}
+
+.summary-stat strong {
+  align-self: center;
+  color: $accent-dark;
+  font-size: 36px;
+  line-height: 1.2;
+}
+
+.summary-panel .empty-state {
+  min-height: 80px;
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+.courses-panel .data-list,
+.achievements-panel .data-list {
+  max-height: 130px;
+}
+
+.courses-panel .empty-state,
+.achievements-panel .empty-state {
+  min-height: 125px;
 }
 
 .panel-heading {
@@ -409,34 +603,9 @@ $gold: #b9955d;
   white-space: nowrap;
 }
 
-.record-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 18px;
-  padding: 12px 0;
-  border-top: 1px solid #eee9df;
-  border-bottom: 1px solid #eee9df;
-}
-
-.record-summary div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.record-summary strong {
-  color: $accent-dark;
-  font-size: 17px;
-  line-height: 1.2;
-}
-.record-summary span {
-  color: #929895;
-  font-size: 9px;
-}
 .recent-records {
   max-height: 130px;
-  margin-top: 8px;
+  margin-top: 18px;
   padding-top: 5px;
   border-top: 0;
 }
@@ -538,7 +707,13 @@ $gold: #b9955d;
   }
 
   .home-panels {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "streak"
+      "summary"
+      "courses"
+      "achievements";
+    grid-template-rows: auto;
     gap: 13px;
   }
 
@@ -547,8 +722,30 @@ $gold: #b9955d;
     padding: 17px;
   }
 
+  .streak-panel,
+  .summary-panel {
+    min-height: 124px;
+  }
+
+  .courses-panel,
+  .achievements-panel {
+    min-height: 240px;
+  }
+
   .empty-state {
     min-height: 170px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1300px) {
+  .home-page {
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  .home-panels {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: minmax(124px, auto) minmax(194px, auto);
   }
 }
 
@@ -569,8 +766,13 @@ $gold: #b9955d;
   }
 
   .dashboard-panel {
-    min-height: 230px;
+    min-height: 345px;
     padding: 16px;
+  }
+
+  .streak-panel,
+  .summary-panel {
+    min-height: 124px;
   }
 
   .empty-state {
