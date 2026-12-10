@@ -6,7 +6,7 @@
           {{
             authUser
               ? `歡迎回來，${authUser?.name || "學習者"}`
-              : "每一小步，都讓想學的事更靠近。"
+              : "跳過搜尋，直達精選程式學習路徑"
           }}
         </h1>
       </div>
@@ -20,7 +20,6 @@
         </div>
         <div v-if="!authUser" class="empty-state">
           <i class="fa-solid fa-fire-flame-curved"></i>
-          <h3>登入後查看連勝天數</h3>
         </div>
         <div v-else id="home-streak" data-guide="streak" class="streak-value">
           <strong>{{ currentStreak }}</strong>

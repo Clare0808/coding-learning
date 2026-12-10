@@ -4,12 +4,9 @@
       class="sidebar"
       :class="{ 'sidebar-mobile-authenticated': isAuthenticated }"
     >
-      <router-link class="brand" to="/" aria-label="學習拾光首頁">
-        <span class="brand-mark" aria-hidden="true">
-          <i class="fa-solid fa-book-open"></i>
-        </span>
-        <span class="brand-copy">
-          <strong>學習拾光</strong>
+      <router-link class="brand" to="/" aria-label="ZeraCode 首頁">
+        <span class="brand-logo-frame" aria-hidden="true">
+          <img class="brand-logo" :src="brandLogoLight" alt="" />
         </span>
       </router-link>
 
@@ -63,6 +60,7 @@
         >
           <nav class="sidebar-nav" aria-label="主要導覽">
             <router-link
+              v-if="isAuthenticated"
               id="sidebar-home"
               data-guide="home-link"
               class="nav-item"
@@ -218,6 +216,7 @@ import { useStore } from "vuex";
 
 import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import FeatureGuide from "@/components/FeatureGuide.vue";
+import brandLogoLight from "@/assets/brandlogoLight.png";
 import { apiService } from "@/service/api";
 
 const GOOGLE_IDENTITY_SCRIPT = "https://accounts.google.com/gsi/client";
@@ -279,7 +278,7 @@ export default {
         await router.replace({ name: "HomePage" });
         store.commit("showToast", {
           title: "已登出",
-          message: "你已安全登出學習拾光。",
+          message: "你已安全登出 ZeraCode。",
         });
       } finally {
         isSigningOut.value = false;
@@ -424,6 +423,7 @@ export default {
       isAuthenticated,
       authUser,
       authError,
+      brandLogoLight,
       toastNotice,
       dismissToast,
       googleButton,
@@ -495,29 +495,27 @@ body {
 
 .brand {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 11px;
   padding: 1px 9px 31px;
   color: #fffdf8;
   text-decoration: none;
 }
 
-.brand-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  place-items: center;
-  border-radius: 13px;
-  color: #354d65;
-  background: #bad1e8;
-  box-shadow: 0 5px 12px rgba(82, 106, 132, 0.2);
-  font-size: 17px;
-  font-weight: 700;
+.brand-logo-frame {
+  display: block;
+  width: 132px;
+  flex: 0 0 auto;
+}
+
+.brand-logo {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .brand-copy {
-  display: flex;
+  display: none;
   min-width: 0;
   flex-direction: column;
   gap: 3px;
@@ -848,19 +846,31 @@ body {
 
   .brand {
     flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
     gap: 8px;
     padding: 0;
   }
 
-  .brand-mark {
-    width: 34px;
-    height: 34px;
-    flex-basis: 34px;
-    border-radius: 11px;
-    font-size: 15px;
-    background-color: #354d65;
-    color: #fffdf8;
-    box-shadow: none;
+  .brand-logo-frame {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+    overflow: hidden;
+  }
+
+  .brand-logo {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 60px;
+    max-width: none;
+    transform: translateX(-50%);
+  }
+
+  .brand-copy {
+    display: flex;
   }
 
   .brand-copy strong {
@@ -1170,8 +1180,7 @@ body {
 @media (max-width: 420px) {
   .sidebar {
     gap: 4px;
-    padding-right: 8px;
-    padding-left: 8px;
+    padding: 0 20px;
   }
 
   .brand-copy strong {
@@ -1182,11 +1191,14 @@ body {
     gap: 5px;
   }
 
-  .brand-mark {
+  .brand-logo-frame {
     width: 30px;
     height: 30px;
     flex-basis: 30px;
-    font-size: 13px;
+  }
+
+  .brand-logo {
+    width: 45px;
   }
 
   .sidebar-user-mobile {
