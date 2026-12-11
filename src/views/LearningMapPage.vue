@@ -45,7 +45,31 @@
         >
           <div class="map-toolbar">
             <div class="map-hint">
-              {{ plan.topic || "學習路線" }} · 拖曳畫布移動・使用滾輪縮放
+              {{ plan.topic || "學習路線" }} · 拖曳畫布移動・捏合或滾輪縮放
+            </div>
+            <div
+              class="map-zoom-controls"
+              role="group"
+              aria-label="地圖縮放控制"
+            >
+              <button
+                class="zoom-button"
+                type="button"
+                aria-label="縮小地圖"
+                title="縮小地圖"
+                @click="zoomMapOut"
+              >
+                <i class="fa-solid fa-minus" aria-hidden="true"></i>
+              </button>
+              <button
+                class="zoom-button"
+                type="button"
+                aria-label="放大地圖"
+                title="放大地圖"
+                @click="zoomMapIn"
+              >
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              </button>
             </div>
             <button class="fit-button" type="button" @click="fitMap">
               置中地圖
@@ -292,7 +316,7 @@ export default {
   setup() {
     const store = useStore();
     const route = useRoute();
-    const { fitView } = useVueFlow();
+    const { fitView, zoomIn, zoomOut } = useVueFlow();
     const learningPlans = computed(() => store.state.learningPlans);
     const planKey = (item) =>
       String(
@@ -430,6 +454,8 @@ export default {
     watch(plan, buildMap, { immediate: true });
 
     const fitMap = () => fitView({ padding: 0.18, duration: 250 });
+    const zoomMapIn = () => zoomIn({ duration: 180 });
+    const zoomMapOut = () => zoomOut({ duration: 180 });
 
     return {
       learningPlans,
@@ -439,6 +465,8 @@ export default {
       edges,
       Position,
       fitMap,
+      zoomMapIn,
+      zoomMapOut,
       planKey,
       isSelectedPlan,
       selectPlan,
@@ -582,6 +610,30 @@ export default {
   font: inherit;
   font-size: 10px;
   cursor: pointer;
+}
+
+.map-zoom-controls {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+.zoom-button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 1px solid #e5dfd4;
+  border-radius: 8px;
+  color: #526a84;
+  background: #fffdf8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.zoom-button:hover {
+  background: #f1eee5;
 }
 
 .fit-button:hover {
